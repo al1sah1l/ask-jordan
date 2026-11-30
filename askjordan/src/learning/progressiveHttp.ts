@@ -5,6 +5,10 @@ import { AccountConcept, NoProfile } from "../concepts/Account.ts";
 import { CatalogEntryNotFound } from "../concepts/InterestCollection.ts";
 import { StoryAlreadyExists } from "../concepts/StoryGeneration.ts";
 import {
+  ExplorationAlreadyStarted,
+  ExplorationNotStarted,
+} from "../concepts/ExplorationTracking.ts";
+import {
   ReflectingConcept, ReflectionUnavailable, SaveInvalidReference, SaveTextTooLong,
   SaveTooManyImages, SaveImageTooLarge, SaveInvalidImage, SaveNoEntry,
 } from "../concepts/Reflecting.ts";
@@ -29,8 +33,10 @@ const CHOICE_PATH = `${BASE}/choice`;
 const REFLECTION_GET_PATH = `${BASE}/reflection/get`;
 const REFLECTION_SAVE_PATH = `${BASE}/reflection/save`;
 const NEXT_PATH = `${BASE}/next`;
+const COMPLETE_PATH = `${BASE}/complete`;
 const COOKIE_NAME = "__Host-ask-jordan-session";
 const MAX_BODY_BYTES = 5_242_880;
+const MIN_COMPLETED_CHAPTERS = 3;
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -69,25 +75,21 @@ function validChapterInput(value: unknown): value is ChapterInput & Record<strin
 }
 
 function validChoiceInput(value: unknown): value is ChoiceInput {
-  return (
-    validChapterInput(value) &&
+  return validChapterInput(value) &&
     typeof value.answer === "string" &&
     value.answer.trim().length > 0 &&
     value.answer.length <= 2000 &&
-    (value.expectedStage === "first-choice" || value.expectedStage === "second-choice")
-  );
+    (value.expectedStage === "first-choice" || value.expectedStage === "second-choice");
 }
 
 function validReflectionInput(value: unknown): value is ReflectionInput {
-  return (
-    validChapterInput(value) &&
+  return validChapterInput(value) &&
     typeof value.text === "string" &&
     value.text.length <= 5000 &&
     Array.isArray(value.images) &&
     value.images.length <= 3 &&
     value.images.every((image: unknown) => typeof image === "string") &&
-    (value.text.trim().length > 0 || value.images.length > 0)
-  );
+    (value.text.trim().length > 0 || value.images.length > 0);
 }
 
 export function createProgressiveHttpHandler(
@@ -99,7 +101,7 @@ export function createProgressiveHttpHandler(
   const accounts = new AccountConcept(database);
   const reflecting = new ReflectingConcept(database);
 
-  // Progressive writes are serialized within this handler instance.
+  // Mutations through the progressive handler are serialized.
   let pending: Promise<void> = Promise.resolve();
 
   function serialize<T>(operation: () => Promise<T>): Promise<T> {
@@ -118,22 +120,32 @@ export function createProgressiveHttpHandler(
     }
   }
 
-  function latestChapter(user: string, storyId: string) {
-    const { progressive } = getPersistenceConcepts(application);
+  function storyState(user: string, storyId: string) {
+    const { progressive, explorations } = getPersistenceConcepts(application);
     const story = progressive.getStory({ user, story: storyId });
-    return story.chapters.at(-1);
+    const exploration = explorations._get({ user, story: storyId })[0];
+
+    return { story, exploration };
+  }
+
+  function latestChapter(user: string, storyId: string) {
+    return storyState(user, storyId).story.chapters.at(-1);
+  }
+
+  function isCompleted(user: string, storyId: string): boolean {
+    return storyState(user, storyId).exploration?.status === "completed";
   }
 
   async function getProgressiveStory(user: string, storyId: string): Promise<Response> {
     try {
-      const { progressive } = getPersistenceConcepts(application);
-      const story = progressive.getStory({ user, story: storyId });
+      const { story, exploration } = storyState(user, storyId);
 
       return json({
         story: story.story,
         activity: story.activity,
         format: "progressive",
         chapters: story.chapters,
+        explorationStatus: exploration?.status ?? "started",
       });
     } catch (error) {
       if (error instanceof ProgressiveStoryNotFound) return json({ error: "NOT_FOUND" }, 404);
@@ -146,18 +158,31 @@ export function createProgressiveHttpHandler(
     return serialize(async () => {
       try {
         const profile = await accounts.getProfile({ user });
-        const { stories } = getPersistenceConcepts(application);
+        const { stories, explorations } = getPersistenceConcepts(application);
+
         const started = await stories[START_PROGRESSIVE_STORY]({
           user, activity, context: profile.about,
         });
 
+        // Keep ExplorationTracking as the source of truth for progress.
+        explorations.startExploration({ user, story: started.story });
+
         if (!(await saveState())) return json({ error: "PERSISTENCE_FAILED" }, 503);
-        return json({ story: started.story, chapter: started.chapter, format: "progressive" });
+
+        return json({
+          story: started.story,
+          chapter: started.chapter,
+          format: "progressive",
+        });
       } catch (error) {
         if (error instanceof NoProfile) return json({ error: "NOT_FOUND" }, 404);
         if (error instanceof CatalogEntryNotFound) return json({ error: "INVALID_REQUEST" }, 400);
 
-        if (error instanceof StoryAlreadyExists || error instanceof ProgressiveStoryAlreadyExists) {
+        if (
+          error instanceof StoryAlreadyExists ||
+          error instanceof ProgressiveStoryAlreadyExists ||
+          error instanceof ExplorationAlreadyStarted
+        ) {
           return json({ error: "CONFLICT" }, 409);
         }
 
@@ -172,6 +197,8 @@ export function createProgressiveHttpHandler(
       const { progressive } = getPersistenceConcepts(application);
 
       try {
+        if (isCompleted(user, input.story)) return json({ error: "CONFLICT" }, 409);
+
         const current = latestChapter(user, input.story);
 
         if (!current || current.chapter !== input.chapter || current.stage !== input.expectedStage) {
@@ -182,12 +209,16 @@ export function createProgressiveHttpHandler(
         if (!question) return json({ error: "CONFLICT" }, 409);
 
         const answer = input.answer.trim();
+
         if (question.options && !question.options.includes(answer)) {
           return json({ error: "INVALID_REQUEST" }, 400);
         }
 
         const result = await progressive.submitChoice({
-          user, story: input.story, chapter: input.chapter, answer,
+          user,
+          story: input.story,
+          chapter: input.chapter,
+          answer,
           expectedStage: input.expectedStage,
         });
 
@@ -204,55 +235,60 @@ export function createProgressiveHttpHandler(
     });
   }
 
-  
   async function getReflection(user: string, input: ChapterInput): Promise<Response> {
     try {
-        const { progressive } = getPersistenceConcepts(application);
-        const story = progressive.getStory({ user, story: input.story });
-        const chapter = story.chapters.find(item => item.chapter === input.chapter);
+      const { progressive } = getPersistenceConcepts(application);
+      const story = progressive.getStory({ user, story: input.story });
+      const chapter = story.chapters.find(item => item.chapter === input.chapter);
 
-        if (!chapter) return json({ error: "NOT_FOUND" }, 404);
+      if (!chapter) return json({ error: "NOT_FOUND" }, 404);
 
-        const isLatest = story.chapters.at(-1)?.chapter === chapter.chapter;
-        const canRead = chapter.stage === "reflected" ||
+      const isLatest = story.chapters.at(-1)?.chapter === chapter.chapter;
+      const canRead = chapter.stage === "reflected" ||
         (isLatest && chapter.stage === "awaiting-reflection");
 
-        if (!canRead) return json({ error: "CONFLICT" }, 409);
+      if (!canRead) return json({ error: "CONFLICT" }, 409);
 
-        const { entry } = await reflecting.get({
+      const { entry } = await reflecting.get({
         user,
         story: input.story,
         chapter: input.chapter,
-        });
+      });
 
-        return json({ entry });
+      return json({ entry });
     } catch (error) {
-        if (error instanceof ProgressiveStoryNotFound) {
-        return json({ error: "NOT_FOUND" }, 404);
-        }
+      if (error instanceof ProgressiveStoryNotFound) return json({ error: "NOT_FOUND" }, 404);
 
-        console.error("Progressive reflection read failed:", error);
-        return json({ error: "INTERNAL_ERROR" }, 500);
+      console.error("Progressive reflection read failed:", error);
+      return json({ error: "INTERNAL_ERROR" }, 500);
     }
   }
 
   async function saveReflection(user: string, input: ReflectionInput): Promise<Response> {
     return serialize(async () => {
       try {
+        if (isCompleted(user, input.story)) return json({ error: "CONFLICT" }, 409);
+
         const current = latestChapter(user, input.story);
+
         if (!current || current.chapter !== input.chapter || current.stage !== "awaiting-reflection") {
           return json({ error: "CONFLICT" }, 409);
         }
 
-        // Reflecting validates and saves the actual text/photos in MongoDB.
         const saved = await reflecting.save({
-          user, story: input.story, chapter: input.chapter, text: input.text, images: input.images,
+          user,
+          story: input.story,
+          chapter: input.chapter,
+          text: input.text,
+          images: input.images,
         });
 
-        // The engine independently verifies that the stored page exists.
         const { progressive } = getPersistenceConcepts(application);
+
         await progressive.confirmSavedReflection({
-          user, story: input.story, chapter: input.chapter,
+          user,
+          story: input.story,
+          chapter: input.chapter,
         });
 
         if (!(await saveState())) return json({ error: "PERSISTENCE_FAILED" }, 503);
@@ -266,6 +302,7 @@ export function createProgressiveHttpHandler(
       } catch (error) {
         if (error instanceof ProgressiveStoryNotFound) return json({ error: "NOT_FOUND" }, 404);
         if (error instanceof StaleProgressiveChapter) return json({ error: "CONFLICT" }, 409);
+
         if (error instanceof ChapterNotReady || error instanceof InvalidChapterTransition) {
           return json({ error: "CONFLICT" }, 409);
         }
@@ -279,6 +316,7 @@ export function createProgressiveHttpHandler(
         }
 
         if (error instanceof ReflectionUnavailable) return json({ error: "INTERNAL_ERROR" }, 500);
+
         console.error("Progressive reflection save failed:", error);
         return json({ error: "INTERNAL_ERROR" }, 500);
       }
@@ -288,7 +326,10 @@ export function createProgressiveHttpHandler(
   async function nextChapter(user: string, input: ChapterInput): Promise<Response> {
     return serialize(async () => {
       try {
+        if (isCompleted(user, input.story)) return json({ error: "CONFLICT" }, 409);
+
         const current = latestChapter(user, input.story);
+
         if (!current || current.chapter !== input.chapter || current.stage !== "reflected") {
           return json({ error: "CONFLICT" }, 409);
         }
@@ -297,9 +338,15 @@ export function createProgressiveHttpHandler(
         const next = await progressive.nextChapter({ user, story: input.story });
 
         if (!(await saveState())) return json({ error: "PERSISTENCE_FAILED" }, 503);
-        return json({ story: input.story, chapter: next.chapter, position: current.position + 1 });
+
+        return json({
+          story: input.story,
+          chapter: next.chapter,
+          position: current.position + 1,
+        });
       } catch (error) {
         if (error instanceof ProgressiveStoryNotFound) return json({ error: "NOT_FOUND" }, 404);
+
         if (error instanceof ChapterNotReady || error instanceof StaleProgressiveChapter) {
           return json({ error: "CONFLICT" }, 409);
         }
@@ -310,9 +357,76 @@ export function createProgressiveHttpHandler(
     });
   }
 
+  async function completeExploration(user: string, input: ChapterInput): Promise<Response> {
+    return serialize(async () => {
+      try {
+        const { story, exploration } = storyState(user, input.story);
+        const current = story.chapters.at(-1);
+
+        // Reject stale confirmation or repeated completion.
+        if (exploration?.status === "completed") return json({ error: "CONFLICT" }, 409);
+
+        if (!current || current.chapter !== input.chapter || current.stage !== "reflected") {
+          return json({ error: "CONFLICT" }, 409);
+        }
+
+        const completedChapters = story.chapters.filter(chapter =>
+          chapter.stage === "reflected" && Boolean(chapter.reflectionPage)
+        );
+
+        if (
+          story.chapters.length < MIN_COMPLETED_CHAPTERS ||
+          completedChapters.length !== story.chapters.length
+        ) {
+          return json({ error: "CONFLICT" }, 409);
+        }
+
+        const { explorations } = getPersistenceConcepts(application);
+
+        // Older progressive stories may predate automatic exploration creation.
+        if (!exploration) {
+          explorations.startExploration({ user, story: input.story });
+        }
+
+        const completed = explorations.completeExploration({
+          user,
+          story: input.story,
+        });
+
+        if (!(await saveState())) return json({ error: "PERSISTENCE_FAILED" }, 503);
+
+        return json({
+          story: input.story,
+          exploration: completed.exploration,
+          status: "completed",
+        });
+      } catch (error) {
+        if (error instanceof ProgressiveStoryNotFound) return json({ error: "NOT_FOUND" }, 404);
+
+        if (
+          error instanceof ExplorationNotStarted ||
+          error instanceof ExplorationAlreadyStarted
+        ) {
+          return json({ error: "CONFLICT" }, 409);
+        }
+
+        console.error("Progressive exploration completion failed:", error);
+        return json({ error: "INTERNAL_ERROR" }, 500);
+      }
+    });
+  }
+
   return async function handleProgressive(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
-    const paths = [GET_PATH, START_PATH, CHOICE_PATH, REFLECTION_GET_PATH, REFLECTION_SAVE_PATH, NEXT_PATH];
+    const paths = [
+      GET_PATH,
+      START_PATH,
+      CHOICE_PATH,
+      REFLECTION_GET_PATH,
+      REFLECTION_SAVE_PATH,
+      NEXT_PATH,
+      COMPLETE_PATH,
+    ];
 
     if (!paths.includes(path)) return json({ error: "NOT_FOUND" }, 404);
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
@@ -324,10 +438,12 @@ export function createProgressiveHttpHandler(
     if (!session) return json({ error: "UNAUTHORIZED" }, 401);
 
     let user: string;
+
     try {
       user = (await sessioning.current({ session })).user;
     } catch (error) {
       if (error instanceof UnknownSession) return json({ error: "UNAUTHORIZED" }, 401);
+
       console.error("Session validation failed:", error);
       return json({ error: "INTERNAL_ERROR" }, 500);
     }
@@ -347,7 +463,9 @@ export function createProgressiveHttpHandler(
       }
 
       const body = await request.text();
+
       if (Buffer.byteLength(body) > maxBytes) return json({ error: "INVALID_REQUEST" }, 400);
+
       input = JSON.parse(body);
     } catch {
       return json({ error: "INVALID_REQUEST" }, 400);
@@ -381,6 +499,11 @@ export function createProgressiveHttpHandler(
     if (path === NEXT_PATH) {
       if (!validChapterInput(input)) return json({ error: "INVALID_REQUEST" }, 400);
       return nextChapter(user, input);
+    }
+
+    if (path === COMPLETE_PATH) {
+      if (!validChapterInput(input)) return json({ error: "INVALID_REQUEST" }, 400);
+      return completeExploration(user, input);
     }
 
     return json({ error: "NOT_FOUND" }, 404);

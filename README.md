@@ -90,6 +90,23 @@ bun test
 
 The Alpha will be further evaluated through user testing and feedback before the final release.
 
+### Progressive exploration end-to-end test
+
+The Beta HTTP integration test covers registration, profile setup, saving an interest, creating a Progressive Story, answering both questions and saving a reflection in each of three chapters, completing the exploration, and verifying persistence after restart.
+
+From the `askjordan/` directory:
+
+```bash
+bun test tests/progressive-journey.http.test.ts
+```
+
+To run the focused Completion tests:
+
+```bash
+bun test tests/progressive-completion.http.test.ts
+bun test tests/progressive-journey.http.test.ts
+```
+
 ## Development Roadmap
 
 ### F4 — Alpha (November 23, 2026)

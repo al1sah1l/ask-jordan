@@ -39,6 +39,12 @@ const enlargedPhotoAlt = ref("");
 const chapters = computed(() => story.value?.chapters ?? []);
 const latest = computed<ProgressiveChapter | undefined>(() => chapters.value.at(-1));
 const stage = computed(() => latest.value?.stage);
+const explorationCompleted = computed(() => story.value?.explorationStatus === "completed");
+const canCompleteExploration = computed(() =>
+  !explorationCompleted.value && stage.value === "reflected" &&
+  chapters.value.length >= 3 &&
+  chapters.value.every(chapter => chapter.stage === "reflected" && Boolean(chapter.reflectionPage))
+);
 const progress = computed(() => chapterProgress(stage.value));
 const learningOverview = computed(() => chapters.value[0]?.theory);
 const learningSummary = computed(() => {
@@ -265,7 +271,7 @@ async function saveReflection() {
 async function nextChapter() {
   const chapter = latest.value;
 
-  if (!chapter || stage.value !== "reflected" || loading.value) return;
+  if (!chapter || stage.value !== "reflected" || loading.value || explorationCompleted.value) return;
 
   setBusy(true);
   error.value = "";
@@ -289,6 +295,35 @@ async function nextChapter() {
     }
   } catch (err) {
     error.value = friendlyError(err, "Couldn't reload your next chapter. Please retry loading.");
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function completeExploration() {
+  const chapter = latest.value;
+  if (!chapter || !canCompleteExploration.value || loading.value) return;
+
+  setBusy(true);
+  error.value = "";
+  notice.value = "";
+  let mutationError: unknown;
+
+  try {
+    await api.completeProgressiveExploration(props.storyId, chapter.chapter);
+  } catch (err) {
+    mutationError = err;
+  }
+
+  try {
+    await refresh();
+    if (mutationError) {
+      error.value = friendlyError(mutationError, "Couldn't confirm your exploration was completed.");
+    } else {
+      notice.value = "Exploration completed! You can revisit your saved chapters and reflections anytime.";
+    }
+  } catch (err) {
+    error.value = friendlyError(err, "Couldn't reload your completion status. Please retry loading.");
   } finally {
     setBusy(false);
   }
@@ -547,8 +582,9 @@ watch(() => props.storyId, () => {
       <MotionReveal :show="stage === 'reflected'">
       <section class="story-complete-card">
         <div class="story-complete-icon" aria-hidden="true">⭐</div>
-        <h2>Chapter complete!</h2>
-        <p>Your reflection is saved. Ready to explore something new?</p>
+        <h2>{{ explorationCompleted ? "Exploration completed!" : "Chapter complete!" }}</h2>
+        <p v-if="explorationCompleted">You've completed this exploration. Your chapters, choices, and reflections are saved for you to revisit.</p>
+        <p v-else>Your reflection is saved. Ready to explore something new?</p>
 
         <div
           v-if="savedEntry(latest.chapter) &&
@@ -573,10 +609,21 @@ watch(() => props.storyId, () => {
           </div>
         </div>
 
-        <button class="button button-primary" type="button" :disabled="loading" @click="nextChapter">
-          {{ loading ? "Creating chapter..." : "Start next chapter" }}
-          <AppIcon v-if="!loading" name="arrow-right" />
-        </button>
+        <template v-if="!explorationCompleted">
+          <button class="button button-primary" type="button" :disabled="loading" @click="nextChapter">
+            {{ loading ? "Creating chapter..." : "Start next chapter" }}
+            <AppIcon v-if="!loading" name="arrow-right" />
+          </button>
+
+          <div v-if="canCompleteExploration" class="exploration-completion-action">
+            <p>You've finished at least three chapters. You can keep exploring or mark this activity as completed.</p>
+            <button class="button button-light" type="button" :disabled="loading" @click="completeExploration">
+              {{ loading ? "Completing..." : "Complete exploration" }}
+              <AppIcon v-if="!loading" name="check" />
+            </button>
+          </div>
+        </template>
+        <p v-else class="exploration-completion-status" role="status">✓ Completed — your progress is saved.</p>
       </section>
       </MotionReveal>
     </template>
@@ -605,6 +652,16 @@ watch(() => props.storyId, () => {
 </template>
 
 <style scoped>
+.exploration-completion-action {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #f5f8ff;
+}
+.exploration-completion-action p { margin: 0 0 12px; line-height: 1.6; }
+.exploration-completion-status { margin-top: 18px; font-weight: 800; }
+
 .progressive-reader {
   padding-bottom: 60px;
 }

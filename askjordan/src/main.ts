@@ -49,14 +49,20 @@ const progressivePaths = new Set([
   "/api/stories/progressive/reflection/get",
   "/api/stories/progressive/reflection/save",
   "/api/stories/progressive/next",
+  "/api/stories/progressive/complete",
 ]);
 
 async function api(request: Request): Promise<Response> {
   const path = new URL(request.url).pathname;
   const isDeletion = path === "/api/account/delete";
   const isRecovery = path === "/api/auth/recover" || path === "/api/auth/reset";
+
   return requests.run(
-    () => isDeletion ? deleteAccount(request) : isRecovery ? recovery(request) : existingApi(request),
+    () => isDeletion
+      ? deleteAccount(request)
+      : isRecovery
+        ? recovery(request)
+        : existingApi(request),
     isDeletion,
   );
 }
@@ -113,13 +119,18 @@ const server = Bun.serve({
 
   async fetch(request) {
     const url = new URL(request.url);
+
     if (url.hostname === "localhost") {
       url.hostname = "127.0.0.1";
       return Response.redirect(url.toString(), 302);
     }
+
     const target = url.pathname === "/" ? "/index.html" : url.pathname;
     const file = Bun.file(dist + target);
-    return new Response((await file.exists()) ? file : Bun.file(`${dist}/index.html`));
+
+    return new Response(
+      (await file.exists()) ? file : Bun.file(`${dist}/index.html`),
+    );
   },
 });
 
