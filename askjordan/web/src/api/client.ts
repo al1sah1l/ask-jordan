@@ -105,6 +105,7 @@ export interface ProgressiveStoryResponse {
   activity: string;
   format: "progressive";
   chapters: ProgressiveChapter[];
+  explorationStatus: "started" | "completed";
 }
 
 export class ApiError extends Error {
@@ -349,6 +350,12 @@ export const api = {
     return post<{ story: string; chapter: string; position: number }>(
       "/stories/progressive/next",
       { story, chapter },
+    );
+  },
+
+  completeProgressiveExploration(story: string, chapter: string) {
+    return post<{ story: string; exploration: string; status: "completed" }>(
+      "/stories/progressive/complete", { story, chapter },
     );
   },
 
