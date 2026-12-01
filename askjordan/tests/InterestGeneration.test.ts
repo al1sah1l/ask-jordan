@@ -11,6 +11,10 @@ import type {
   InterestGenerator,
   InterestGenerationInput,
 } from "../src/ai/InterestGenerator.ts";
+import {
+  EXPORT_STATE,
+  RESTORE_STATE,
+} from "../src/persistence-symbols.ts";
 
 class MockInterestGenerator implements InterestGenerator {
   readonly calls: InterestGenerationInput[] = [];
@@ -252,5 +256,26 @@ describe("InterestGeneration", () => {
         suggestion: first.suggestion,
       }),
     ).toThrow(SuggestionNotFound);
+  });
+
+  test("restores pending suggestions and dismissed activities", async () => {
+    const concept = createConcept();
+    await concept.generateSuggestions(inputFor());
+    const first = concept._getSuggestions({ user: "george" })[0]!;
+    concept.dismissSuggestion({
+      user: "george",
+      suggestion: first.suggestion,
+    });
+
+    const restored = createConcept();
+    restored[RESTORE_STATE](concept[EXPORT_STATE]());
+
+    expect(restored._getSuggestions({ user: "george" })).toHaveLength(2);
+    await restored.generateSuggestions(inputFor());
+    expect(
+      restored._getSuggestions({ user: "george" }).some(
+        (item) => item.activity === first.activity,
+      ),
+    ).toBe(false);
   });
 });

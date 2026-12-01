@@ -24,6 +24,14 @@ if (!process.env.MONGODB_URL) {
   if (value) process.env.MONGODB_URL = value;
 }
 
+class MockInterestGenerator implements InterestGenerator {
+  async recommendActivities(input: InterestGenerationInput): Promise<string[]> {
+    return input.candidates
+      .slice(0, input.limit)
+      .map((item) => item.activity);
+  }
+}
+
 const { createGateway } = await import(
   "@mit-sdg/sync-engine/boundary"
 );
@@ -39,12 +47,18 @@ const { assembleApplication } = await import(
 const { StoryGenerationConcept } = await import(
   "../src/concepts/StoryGeneration.ts"
 );
+const { InterestGenerationConcept } = await import(
+  "../src/concepts/InterestGeneration.ts"
+);
 
 const { seedCatalog } = await import(
   "../src/catalog.ts"
 );
 
 const { policy } = await import("../src/http.ts");
+const { createInterestSuggestionHttpHandler } = await import(
+  "../src/interestSuggestionHttp.ts"
+);
 
 const { openTestDb } = await import("./test-db.ts");
 
@@ -55,6 +69,10 @@ import type {
   StoryChapterContext,
   GeneratedStoryChapter,
 } from "../src/ai/StoryGenerator.ts";
+import type {
+  InterestGenerator,
+  InterestGenerationInput,
+} from "../src/ai/InterestGenerator.ts";
 
 const ORIGIN = "http://127.0.0.1:8080";
 const PASSWORD = "test-password-123";
@@ -84,6 +102,7 @@ let testDb: TestDb;
 let app: ReturnType<typeof assembleApplication>;
 
 let handle: ReturnType<typeof createHttpHandler>;
+let handleSuggestions: ReturnType<typeof createInterestSuggestionHttpHandler>;
 
 async function post(
   path: string,
@@ -99,7 +118,10 @@ async function post(
     headers.Cookie = cookie;
   }
 
-  const response = await handle(
+  const handler = path.startsWith("/interests/suggestions")
+    ? handleSuggestions
+    : handle;
+  const response = await handler(
     new Request(
       `http://127.0.0.1:3000/api${path}`,
       {
@@ -183,6 +205,10 @@ beforeEach(async () => {
         () => crypto.randomUUID(),
         new MockStoryGenerator(),
       ),
+      InterestGeneration: new InterestGenerationConcept(
+        () => crypto.randomUUID(),
+        new MockInterestGenerator(),
+      ),
     },
   );
 
@@ -193,6 +219,7 @@ beforeEach(async () => {
     gateway: createGateway({ application: app }),
     policy,
   });
+  handleSuggestions = createInterestSuggestionHttpHandler(app, testDb.db);
 });
 
 afterAll(async () => {
@@ -200,6 +227,65 @@ afterAll(async () => {
 });
 
 describe("Interest API over HTTP", () => {
+  test("user can view, generate, and dismiss suggestions", async () => {
+    const cookie = await registerUser("george");
+    const catalog = await post("/interests/activities", {}, cookie);
+    const startedActivity = findActivity(catalog.body.activities, "Robotics");
+    expect((await post(
+      "/account/create",
+      { name: "George", about: "" },
+      cookie,
+    )).status).toBe(200);
+    expect((await post(
+      "/stories/start",
+      { activity: startedActivity },
+      cookie,
+    )).status).toBe(200);
+
+    const initial = await post("/interests/suggestions", {}, cookie);
+    expect(initial.status).toBe(200);
+    expect(initial.body.suggestions).toEqual([]);
+
+    const generated = await post(
+      "/interests/suggestions/generate",
+      {},
+      cookie,
+    );
+    expect(generated.status).toBe(200);
+    expect(generated.body.suggestions).toHaveLength(3);
+    expect(generated.body.suggestions.some(
+      (suggestion: { activity: string }) =>
+        suggestion.activity === startedActivity,
+    )).toBe(false);
+
+    const dismissed = generated.body.suggestions[0];
+    expect(catalog.body.activities.some(
+      (activity: { activity: string }) =>
+        activity.activity === dismissed.activity,
+    )).toBe(true);
+
+    expect((await post(
+      "/interests/suggestions/dismiss",
+      { suggestion: dismissed.suggestion },
+      cookie,
+    )).status).toBe(200);
+
+    const pending = await post("/interests/suggestions", {}, cookie);
+    expect(pending.body.suggestions).toHaveLength(2);
+    expect(pending.body.suggestions).not.toContainEqual(dismissed);
+
+    const regenerated = await post(
+      "/interests/suggestions/generate",
+      {},
+      cookie,
+    );
+    expect(regenerated.status).toBe(200);
+    expect(regenerated.body.suggestions.some(
+      (suggestion: { activity: string }) =>
+        suggestion.activity === dismissed.activity,
+    )).toBe(false);
+  });
+
   test("each new story uses the latest saved description and continuations retain their original context", async () => {
     const cookie = await registerUser("george");
     expect((await post("/account/create", { name: "George", about: "I enjoy soccer." }, cookie)).status).toBe(200);

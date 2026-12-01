@@ -13,6 +13,7 @@ import {
   ApiError,
   friendlyError,
   type Activity,
+  type InterestSuggestion,
   type Preference,
   type Profile,
   type StorySummary,
@@ -54,6 +55,7 @@ const profileAbout = ref("");
 
 const activities = ref<Activity[]>([]);
 const preferences = ref<Preference[]>([]);
+const suggestions = ref<InterestSuggestion[]>([]);
 
 const search = ref("");
 const loading = ref(false);
@@ -95,6 +97,16 @@ const interestedActivities = computed(() =>
   activities.value.filter((activity) => savedSubjects.value.has(activity.activity)),
 );
 
+const suggestedActivities = computed(() =>
+  suggestions.value.flatMap((suggestion) => {
+    const activity = activities.value.find(
+      (item) => item.activity === suggestion.activity,
+    );
+    if (!activity || startedStories.value[activity.activity]) return [];
+    return [{ ...activity, suggestion: suggestion.suggestion }];
+  }),
+);
+
 function activityEmoji(name: string): string {
   if (name.includes("Photo")) return "📷";
   if (name.includes("Film")) return "🎬";
@@ -132,14 +144,17 @@ async function loadCatalog() {
     activitiesResponse,
     preferencesResponse,
     storiesResponse,
+    suggestionsResponse,
   ] = await Promise.all([
     api.getActivities(),
     api.getPreferences(),
     api.getStories(),
+    api.getSuggestions(),
   ]);
 
   activities.value = activitiesResponse.activities;
   preferences.value = preferencesResponse.preferences;
+  suggestions.value = suggestionsResponse.suggestions;
 
   startedStories.value = Object.fromEntries(
     storiesResponse.stories.map((story) => [
@@ -360,6 +375,7 @@ function clearAccountState() {
 
     activities.value = [];
     preferences.value = [];
+    suggestions.value = [];
     startedStories.value = {};
     interestProgress.value = {};
     progressRevision++;
@@ -416,6 +432,26 @@ async function saveInterest(activity: Activity) {
     preferences.value = result.preferences;
 
     message.value = removing ? "Interest removed." : "Interest saved.";
+  });
+}
+
+async function generateSuggestions() {
+  await run(async () => {
+    const result = await api.generateSuggestions();
+    suggestions.value = result.suggestions;
+    message.value = result.suggestions.length
+      ? "New ideas are ready to explore."
+      : "No new suggestions right now. Try saving an interest or starting an activity.";
+  });
+}
+
+async function dismissSuggestion(suggestion: InterestSuggestion) {
+  await run(async () => {
+    await api.dismissSuggestion(suggestion.suggestion);
+    suggestions.value = suggestions.value.filter(
+      (item) => item.suggestion !== suggestion.suggestion,
+    );
+    message.value = "Suggestion dismissed. We won't suggest it again.";
   });
 }
 
@@ -873,6 +909,66 @@ onMounted(() => {
             aria-label="Search activities"
           />
         </div>
+
+        <section class="suggestions-section" aria-labelledby="suggestions-heading">
+          <div class="suggestions-heading">
+            <div>
+              <h2 id="suggestions-heading">Suggested for you</h2>
+              <p>Explore a new direction, or dismiss ideas you’re not interested in.</p>
+            </div>
+            <button
+              class="button button-light"
+              type="button"
+              :disabled="loading"
+              @click="generateSuggestions"
+            >
+              {{ loading ? "Finding ideas..." : suggestedActivities.length ? "Refresh suggestions" : "Get suggestions" }}
+            </button>
+          </div>
+
+          <TransitionGroup
+            v-if="suggestedActivities.length"
+            name="motion-list"
+            tag="div"
+            class="activity-grid suggestion-grid"
+            @before-enter="restoreEnteringItem"
+            @before-leave="freezeLeavingItem"
+          >
+            <article
+              v-for="suggestion in suggestedActivities"
+              :key="suggestion.suggestion"
+              class="activity-card suggestion-card"
+            >
+              <div class="activity-icon" aria-hidden="true">
+                {{ activityEmoji(suggestion.name) }}
+              </div>
+              <h3>{{ suggestion.name }}</h3>
+              <p>{{ suggestion.description }}</p>
+              <div class="activity-card-actions suggestion-actions">
+                <button
+                  class="button button-light"
+                  type="button"
+                  :disabled="loading"
+                  @click="dismissSuggestion(suggestion)"
+                >
+                  Not for me
+                </button>
+                <button
+                  class="button button-primary"
+                  type="button"
+                  :disabled="loading"
+                  @click="openStory(suggestion)"
+                >
+                  Explore
+                  <AppIcon v-if="!loading" name="arrow-right" />
+                </button>
+              </div>
+            </article>
+          </TransitionGroup>
+          <p v-else class="suggestions-empty">
+            Get a few ideas based on your interests and activities you’ve started.
+          </p>
+        </section>
 
         <div class="section-heading">
           <h2>Explore</h2>
