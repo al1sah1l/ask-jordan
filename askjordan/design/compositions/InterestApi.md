@@ -28,12 +28,23 @@ The authenticated student
 [retrieves their preferences](reaction:InterestApi.InterestBrowsing.GetPreferences)
 through the [preferences for a user](former:InterestApi.InterestBrowsing.PreferencesList).
 
+An authenticated student can retrieve pending activity suggestions,
+generate a fresh set, and dismiss suggestions they do not want to explore.
+Generation uses the authenticated student's saved preferences, the catalog,
+and their started stories; the browser cannot supply or override those inputs.
+Dismissed activities are retained across restarts and excluded from later
+suggestion sets.
+
 ```endpoints
 InterestApi.InterestBrowsing.GetTopics at /interests/topics
 InterestApi.InterestBrowsing.GetActivities at /interests/activities
 InterestApi.InterestBrowsing.SetPreference at /interests/preference
 InterestApi.InterestBrowsing.GetPreferences at /interests/preferences
 ```
+
+Suggestion endpoints: `POST /interests/suggestions`,
+`POST /interests/suggestions/generate`, and
+`POST /interests/suggestions/dismiss`.
 
 ## Exploring stories
 

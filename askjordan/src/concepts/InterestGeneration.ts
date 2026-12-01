@@ -12,7 +12,11 @@ import type {
 } from "../ai/InterestGenerator.ts";
 
 import { OpenAIInterestGenerator } from "../ai/OpenAIInterestGenerator.ts";
-import { REMOVE_USER_STATE } from "../persistence-symbols.ts";
+import {
+  EXPORT_STATE,
+  REMOVE_USER_STATE,
+  RESTORE_STATE,
+} from "../persistence-symbols.ts";
 
 export class NoActivitiesAvailable extends Error {}
 export class SuggestionNotFound extends Error {}
@@ -24,6 +28,10 @@ export type SuggestionRow = {
   user: string;
   activity: string;
   status: SuggestionStatus;
+};
+
+export type InterestGenerationState = {
+  suggestions: SuggestionRow[];
 };
 
 export class InterestGenerationConcept {
@@ -44,6 +52,26 @@ export class InterestGenerationConcept {
     private readonly generator: InterestGenerator =
       new OpenAIInterestGenerator(),
   ) {}
+
+  [EXPORT_STATE](): InterestGenerationState {
+    return {
+      suggestions: [...this.suggestions.values()].map(
+        (suggestion) => ({ ...suggestion }),
+      ),
+    };
+  }
+
+  [RESTORE_STATE]({
+    suggestions,
+  }: InterestGenerationState): void {
+    this.suggestions.clear();
+    this.revisions.clear();
+    for (const suggestion of suggestions) {
+      this.suggestions.set(suggestion.suggestion, {
+        ...suggestion,
+      });
+    }
+  }
 
   async generateSuggestions({
     user,

@@ -68,6 +68,11 @@ export interface Preference {
   status: string;
 }
 
+export interface InterestSuggestion {
+  suggestion: string;
+  activity: string;
+}
+
 export type ProgressiveStage =
   | "first-choice"
   | "second-choice"
@@ -273,6 +278,24 @@ export const api = {
 
   getPreferences() {
     return post<{ preferences: Preference[] }>("/interests/preferences");
+  },
+
+  getSuggestions() {
+    return post<{ suggestions: InterestSuggestion[] }>("/interests/suggestions");
+  },
+
+  generateSuggestions() {
+    return post<{ suggestions: InterestSuggestion[] }>(
+      "/interests/suggestions/generate",
+      {},
+    );
+  },
+
+  dismissSuggestion(suggestion: string) {
+    return post<{ suggestion: string }>(
+      "/interests/suggestions/dismiss",
+      { suggestion },
+    );
   },
 
   setPreference(subject: string, status: string) {

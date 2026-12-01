@@ -24,6 +24,10 @@ import type {
   ExplorationTrackingState,
 } from "./concepts/ExplorationTracking.ts";
 
+import type {
+  InterestGenerationState,
+} from "./concepts/InterestGeneration.ts";
+
 type Application = ReturnType<typeof assembleApplication>;
 
 type StoredState = {
@@ -32,6 +36,7 @@ type StoredState = {
   interests: InterestCollectionState;
   stories: StoryGenerationState;
   explorations: ExplorationTrackingState;
+  suggestions?: InterestGenerationState;
 };
 
 const DOCUMENT_ID = "ask-jordan-state";
@@ -90,6 +95,9 @@ export class ApplicationPersistence {
     concepts.explorations[RESTORE_STATE](
       saved.explorations,
     );
+    concepts.suggestions[RESTORE_STATE](
+      saved.suggestions ?? { suggestions: [] },
+    );
 
     return true;
   }
@@ -103,6 +111,7 @@ export class ApplicationPersistence {
       interests: concepts.interests[EXPORT_STATE](),
       stories: concepts.stories[EXPORT_STATE](),
       explorations: concepts.explorations[EXPORT_STATE](),
+      suggestions: concepts.suggestions[EXPORT_STATE](),
     };
 
     const operation = this.pending

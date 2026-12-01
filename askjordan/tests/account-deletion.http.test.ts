@@ -48,6 +48,13 @@ beforeEach(async () => {
       user, preferences: [], activities: concepts.interests._activities({}),
       connections: [], startedActivities: [],
     });
+    if (user === "beta") {
+      const suggestion = concepts.suggestions._getSuggestions({ user })[0]!;
+      concepts.suggestions.dismissSuggestion({
+        user,
+        suggestion: suggestion.suggestion,
+      });
+    }
     for (const collection of ["reflecting.pages", "reflecting.journals", "avatarcustomizing.holdings", "avatarcustomizing.worn"]) {
       await database.db.collection(collection).insertOne({ user, text: `${user}'s private content`, images: ["private-photo"] });
     }
@@ -114,6 +121,20 @@ test("deletion removes all owned data, survives restart, and leaves another acco
   expect(state.progressive!.stories.map(row => row.user)).toEqual(["beta"]);
   expect(restored.interests[EXPORT_STATE]().preferences.map(row => row.user)).toEqual(["beta"]);
   expect(restored.explorations[EXPORT_STATE]().explorations.map(row => row.user)).toEqual(["beta"]);
+  const dismissedBeforeRestart = live.suggestions[EXPORT_STATE]().suggestions.find(
+    row => row.user === "beta" && row.status === "dismissed",
+  )!;
+  expect(restored.suggestions._getSuggestions({ user: "beta" })).toHaveLength(2);
+  await restored.suggestions.generateSuggestions({
+    user: "beta",
+    preferences: [],
+    activities: restored.interests._activities({}),
+    connections: [],
+    startedActivities: [],
+  });
+  expect(restored.suggestions._getSuggestions({ user: "beta" }).some(
+    row => row.activity === dismissedBeforeRestart.activity,
+  )).toBe(false);
   expect(restored.interests._activities({}).length).toBe(8);
   await new AuthenticatingConcept(database.db).register({ username: "alpha", email: "alpha@example.com", password: PASSWORD });
   expect((await handle(request())).status).toBe(401);
