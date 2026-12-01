@@ -1528,6 +1528,26 @@ textarea:focus-visible { outline: 3px solid var(--aqua); outline-offset: 3px; }
 .interest-row-arrow { margin-left: auto; flex-shrink: 0; color: var(--blue); transition: transform var(--motion-duration) var(--motion-ease); }
 .interest-row:not(:disabled):hover .interest-row-arrow { transform: translateX(2px); }
 
+.exploration-map { margin-top: 36px; }
+.exploration-map-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.exploration-map-heading h2 { margin: 0; }
+.exploration-map-heading > span { color: var(--text-muted); font-size: 13px; font-weight: 700; }
+.exploration-map-canvas { position: relative; width: 100%; max-width: 640px; aspect-ratio: 1; margin: 0 auto; border: 2px solid var(--border); border-radius: 50%; background: radial-gradient(circle at center, #fff 0 20%, #f6ffff 48%, #edf8f7 100%); overflow: hidden; }
+.exploration-map-canvas::before { content: ""; position: absolute; inset: 11%; border: 1px dashed #c5dede; border-radius: 50%; }
+.exploration-map-spokes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.exploration-map-spokes line { stroke: #9dcac8; stroke-width: 3; stroke-dasharray: 8 10; stroke-linecap: round; }
+.exploration-map-center { position: absolute; z-index: 2; left: 50%; top: 50%; width: clamp(86px, 19%, 122px); aspect-ratio: 1; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 8px; transform: translate(-50%, -50%); border: 5px solid white; border-radius: 50%; background: var(--navy); color: white; box-shadow: 0 0 0 2px #c5dede, 0 8px 18px #204a4a30; text-align: center; }
+.exploration-map-center span { font-size: clamp(22px, 4vw, 30px); }
+.exploration-map-center strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: clamp(10px, 2vw, 13px); }
+.exploration-map-branches { position: absolute; inset: 0; }
+.exploration-map-node { position: absolute; z-index: 1; width: clamp(76px, 17%, 112px); aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; transform: translate(-50%, -50%); border: 2px solid #c5e1dc; border-radius: 50%; background: linear-gradient(145deg, #fff 15%, #e8f7f1 100%); color: var(--navy); font: inherit; text-align: center; box-shadow: 0 5px 0 #d3e6e1, 0 8px 18px #204a4a18; transition: transform var(--motion-duration) var(--motion-ease), border-color var(--motion-duration) var(--motion-ease), box-shadow var(--motion-duration) var(--motion-ease); }
+.exploration-map-node:not(:disabled):hover { transform: translate(-50%, -50%) scale(1.07); border-color: var(--aqua); box-shadow: 0 7px 0 #c5e1dc, 0 12px 22px #204a4a24; }
+.exploration-map-node:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.exploration-map-icon { font-size: clamp(20px, 4vw, 28px); line-height: 1; }
+.exploration-map-name { max-width: 100%; font-size: clamp(10px, 1.8vw, 13px); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.exploration-map-status { max-width: 100%; padding: 3px 6px; border-radius: 999px; background: #fff3d6; color: #755500; font-size: clamp(8px, 1.4vw, 10px); font-weight: 800; line-height: 1.2; }
+.exploration-map-status.completed { background: #daf5ed; color: #24604f; }
+
 /* Private activity work */
 .activity-work { margin-top: 28px; padding: 32px; background: white; border: 2px solid var(--border); border-radius: 24px; }
 .activity-work h2 { margin: 0 0 24px; }

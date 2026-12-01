@@ -13,6 +13,7 @@ import {
   ApiError,
   friendlyError,
   type Activity,
+  type Exploration,
   type InterestSuggestion,
   type Preference,
   type Profile,
@@ -55,6 +56,7 @@ const profileAbout = ref("");
 
 const activities = ref<Activity[]>([]);
 const preferences = ref<Preference[]>([]);
+const explorations = ref<Exploration[]>([]);
 const suggestions = ref<InterestSuggestion[]>([]);
 
 const search = ref("");
@@ -96,6 +98,43 @@ const savedSubjects = computed(
 const interestedActivities = computed(() =>
   activities.value.filter((activity) => savedSubjects.value.has(activity.activity)),
 );
+
+const exploredActivities = computed(() => {
+  const activityByStory = new Map(
+    startedStories.value
+      ? Object.entries(startedStories.value).map(([activity, story]) => [story, activity] as const)
+      : [],
+  );
+
+  const statusByActivity = new Map<string, "started" | "completed">();
+  for (const exploration of explorations.value) {
+    const activity = activityByStory.get(exploration.story);
+    if (!activity) continue;
+
+    const previous = statusByActivity.get(activity);
+    if (exploration.status === "completed" || !previous) {
+      statusByActivity.set(activity, exploration.status === "completed" ? "completed" : "started");
+    }
+  }
+
+  const explored = activities.value
+    .filter((activity) => statusByActivity.has(activity.activity))
+    .map((activity) => ({
+      ...activity,
+      status: statusByActivity.get(activity.activity)!,
+    }));
+
+  return explored.map((activity, index) => {
+    const angle = (index / explored.length) * Math.PI * 2 - Math.PI / 2;
+    const radius = 39;
+
+    return {
+      ...activity,
+      x: 50 + Math.cos(angle) * radius,
+      y: 50 + Math.sin(angle) * radius,
+    };
+  });
+});
 
 const suggestedActivities = computed(() =>
   suggestions.value.flatMap((suggestion) => {
@@ -144,16 +183,19 @@ async function loadCatalog() {
     activitiesResponse,
     preferencesResponse,
     storiesResponse,
+    explorationsResponse,
     suggestionsResponse,
   ] = await Promise.all([
     api.getActivities(),
     api.getPreferences(),
     api.getStories(),
+    api.getExplorations(),
     api.getSuggestions(),
   ]);
 
   activities.value = activitiesResponse.activities;
   preferences.value = preferencesResponse.preferences;
+  explorations.value = explorationsResponse.explorations;
   suggestions.value = suggestionsResponse.suggestions;
 
   startedStories.value = Object.fromEntries(
@@ -296,6 +338,7 @@ async function enterAccount(nextAccount: string) {
   clearResetLink();
   selectedStory.value = null;
   startedStories.value = {};
+  explorations.value = [];
   interestProgress.value = {};
   progressRevision++;
   try {
@@ -377,6 +420,7 @@ function clearAccountState() {
     preferences.value = [];
     suggestions.value = [];
     startedStories.value = {};
+    explorations.value = [];
     interestProgress.value = {};
     progressRevision++;
 
@@ -847,6 +891,46 @@ onMounted(() => {
           </button>
           <button v-if="profile" class="button button-light" type="button" :disabled="navigationBusy" @click="cancelProfile">Cancel</button>
         </form>
+
+        <section v-if="profile && exploredActivities.length" class="exploration-map" aria-labelledby="exploration-map-title">
+          <div class="exploration-map-heading">
+            <h2 id="exploration-map-title">Your exploration map</h2>
+            <span>{{ exploredActivities.length }} {{ exploredActivities.length === 1 ? "interest" : "interests" }} explored</span>
+          </div>
+          <div class="exploration-map-canvas">
+            <svg class="exploration-map-spokes" viewBox="0 0 1000 1000" aria-hidden="true">
+              <line
+                v-for="activity in exploredActivities"
+                :key="activity.activity"
+                x1="500"
+                y1="500"
+                :x2="activity.x * 10"
+                :y2="activity.y * 10"
+              />
+            </svg>
+            <div class="exploration-map-center" aria-label="You">
+              <span aria-hidden="true">🧭</span>
+              <strong>{{ profileName || profile.name }}</strong>
+            </div>
+            <div class="exploration-map-branches" aria-label="Explored interests">
+              <button
+                v-for="activity in exploredActivities"
+                :key="activity.activity"
+                class="exploration-map-node"
+                :style="{ left: `${activity.x}%`, top: `${activity.y}%` }"
+                type="button"
+                :disabled="navigationBusy"
+                @click="openStory(activity)"
+              >
+                <span class="exploration-map-icon" aria-hidden="true">{{ activityEmoji(activity.name) }}</span>
+                <span class="exploration-map-name">{{ activity.name }}</span>
+                <span class="exploration-map-status" :class="{ completed: activity.status === 'completed' }">
+                  {{ activity.status === "completed" ? "Completed" : "In progress" }}
+                </span>
+              </button>
+            </div>
+          </div>
+        </section>
 
         <section v-if="profile && interestedActivities.length" class="profile-interests" aria-labelledby="your-interests">
           <h2 id="your-interests">Your Interests</h2>
