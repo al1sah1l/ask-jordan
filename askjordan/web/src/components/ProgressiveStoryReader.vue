@@ -666,6 +666,9 @@ watch(() => props.storyId, () => {
   padding-bottom: 60px;
 }
 
+.progressive-reader .story-back { margin-bottom: 12px; }
+.progressive-reader .story-heading { margin-top: 12px; }
+
 .progressive-theory {
   padding: 24px;
   margin: 24px 0;

@@ -687,13 +687,6 @@ onMounted(() => {
       </div>
     </header>
 
-    <aside v-if="screen === 'story' && profile" class="story-profile" aria-label="Your saved profile">
-      <div class="story-profile-content">
-        <strong>{{ profile.name }}</strong>
-        <p tabindex="0">{{ profile.about || "No description saved yet." }}</p>
-      </div>
-    </aside>
-
     <main class="main-content">
       <MotionReveal :show="Boolean(error) && screen !== 'auth' && screen !== 'account-error'">
       <div
