@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
-import { DEFAULT_SHIRT, FACE_ITEMS, MASCOT_BASES, headphonesFor, mascotWearsTops, type FaceSlot, type MascotId } from "../avatar/faceItems";
+import { clothingFor, DEFAULT_SHIRT, FACE_ITEMS, MASCOT_BASES, headphonesFor, type FaceSlot, type MascotId } from "../avatar/faceItems";
 
 const props = withDefaults(defineProps<{
   mascotId: MascotId;
@@ -19,13 +19,21 @@ function paintMarkup(markup: string) {
   return markup.replaceAll("url(#shirtGrad)", `url(#${uid}-shirt)`).replaceAll("url(#skinGrad)", `url(#${uid}-skin)`);
 }
 
+function shirtMarkup() {
+  const name = props.equippedItems.shirt;
+  const item = name ? FACE_ITEMS[name] : undefined;
+  const kind = item?.id === "jersey" || item?.id === "sweater" ? item.id : "plain";
+  if (props.mascotId === "fox" || props.mascotId === "owl") return paintMarkup(clothingFor(props.mascotId, kind));
+  if (item) return paintMarkup(item.svg);
+  return paintMarkup(DEFAULT_SHIRT);
+}
+
 function slotMarkup(slot: FaceSlot) {
-  if (slot === "shirt" && !mascotWearsTops(props.mascotId)) return "";
+  if (slot === "shirt") return shirtMarkup();
   const name = props.equippedItems[slot];
   const item = name ? FACE_ITEMS[name] : undefined;
   if (item?.id === "headphones") return paintMarkup(headphonesFor(props.mascotId));
-  if (item) return paintMarkup(item.svg);
-  return slot === "shirt" ? paintMarkup(DEFAULT_SHIRT) : "";
+  return item ? paintMarkup(item.svg) : "";
 }
 
 function paint() {

@@ -155,7 +155,27 @@ export const STARTER_ITEM_KEYS = [
 ];
 
 export function mascotWearsTops(mascot: MascotId) {
-  return mascot === "human" || mascot === "robot";
+  return mascot === "human" || mascot === "robot" || mascot === "fox" || mascot === "owl";
+}
+
+export function clothingFor(mascot: "fox" | "owl", kind: "plain" | "jersey" | "sweater") {
+  const fill = kind === "jersey" ? "#ef4444" : kind === "sweater" ? "#059669" : "url(#shirtGrad)";
+  const trim = kind === "jersey" ? "#ffffff" : kind === "sweater" ? "#d1fae5" : "#93c5fd";
+  if (mascot === "fox") {
+    return `
+      <path d="M 82 124 C 76 150, 78 176, 84 198 L 116 198 C 122 176, 124 150, 118 124 Q 100 136 82 124 Z" fill="${fill}"/>
+      <path d="M 90 128 L 100 146 L 110 128" fill="none" stroke="${trim}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      ${kind === "jersey" ? `<rect x="97" y="148" width="6" height="40" fill="#ffffff"/>` : ""}
+      <ellipse cx="88" cy="194" rx="9" ry="5" fill="#ea580c"/>
+      <ellipse cx="112" cy="194" rx="9" ry="5" fill="#ea580c"/>
+    `;
+  }
+  return `
+    <ellipse cx="100" cy="162" rx="34" ry="32" fill="${fill}"/>
+    <path d="M 86 148 L 100 164 L 114 148" fill="none" stroke="${trim}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    ${kind === "jersey" ? `<rect x="97" y="164" width="6" height="22" rx="2" fill="#ffffff"/>` : ""}
+    <path d="M 84 188 L 80 198 M 90 190 L 88 198 M 110 190 L 112 198 M 116 188 L 120 198" fill="none" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round"/>
+  `;
 }
 
 const REWARD_VIEWBOX: Record<FaceSlot, string> = {
