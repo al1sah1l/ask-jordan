@@ -15,7 +15,7 @@ Our goal is not to assess students' abilities or recommend a single career path.
 
 ### Deployed Application
 
-**Public URL:** https://askjordan.mit-sdg.dev/
+**Public URL:** https://ask-jordan.mit-sdg.dev/
 
 ### Screen Recording
 
