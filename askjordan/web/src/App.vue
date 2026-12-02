@@ -22,6 +22,7 @@ import {
 
 type Screen = "auth" | "account-error" | "profile" | "activities" | "story";
 type AuthMode = "sign-in" | "register" | "recover" | "reset";
+type ProfileTab = "background" | "exploration" | "interests";
 
 const screen = ref<Screen>("auth");
 
@@ -53,6 +54,24 @@ watch(authForm, (form, _previous, onCleanup) => {
 
 const profileName = ref("");
 const profileAbout = ref("");
+const activeProfileTab = ref<ProfileTab>("background");
+const profileTabs: ProfileTab[] = ["background", "exploration", "interests"];
+
+function handleProfileTabKeydown(event: KeyboardEvent) {
+  const directions = ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"];
+  if (!directions.includes(event.key)) return;
+
+  const enabledTabs = profileTabs.filter((tab) => tab === "background" || Boolean(profile.value));
+  const currentIndex = enabledTabs.indexOf(activeProfileTab.value);
+  const movingForward = event.key === "ArrowRight" || event.key === "ArrowDown";
+  const nextIndex = (currentIndex + (movingForward ? 1 : enabledTabs.length - 1)) % enabledTabs.length;
+  const nextTab = enabledTabs[nextIndex];
+  if (!nextTab) return;
+
+  event.preventDefault();
+  activeProfileTab.value = nextTab;
+  document.getElementById(`profile-tab-${nextTab}`)?.focus();
+}
 
 const activities = ref<Activity[]>([]);
 const preferences = ref<Preference[]>([]);
@@ -559,15 +578,27 @@ async function goHome() {
   }
 }
 
-function editProfile() {
+async function editProfile() {
   if (navigationBusy.value || !profile.value) return;
   profileReturnScreen.value = screen.value;
+  activeProfileTab.value = "background";
   profileName.value = profile.value.name;
   profileAbout.value = profile.value.about;
   error.value = "";
   message.value = "";
   screen.value = "profile";
-  void api.getStories().then(({ stories }) => loadInterestProgress(stories)).catch(() => {});
+  await run(async () => {
+    const [storiesResponse, explorationsResponse] = await Promise.all([
+      api.getStories(),
+      api.getExplorations(),
+    ]);
+
+    startedStories.value = Object.fromEntries(
+      storiesResponse.stories.map((story) => [story.activity, story.story]),
+    );
+    explorations.value = explorationsResponse.explorations;
+    void loadInterestProgress(storiesResponse.stories);
+  });
 }
 
 function cancelProfile() {
@@ -848,110 +879,102 @@ onMounted(() => {
       >
         <h1>Your profile</h1>
 
-        <form
-          class="profile-card"
-          @submit.prevent="saveProfile"
-        >
-          <label for="profile-name">
-            Your Name
-          </label>
+        <div class="profile-workspace">
+          <nav class="profile-tabs" role="tablist" aria-label="Profile sections" @keydown="handleProfileTabKeydown">
+            <button id="profile-tab-background" class="profile-tab" role="tab" type="button"
+              :aria-selected="activeProfileTab === 'background'" aria-controls="profile-panel-background"
+              :tabindex="activeProfileTab === 'background' ? 0 : -1" @click="activeProfileTab = 'background'">
+              <span aria-hidden="true">👤</span> Background
+            </button>
+            <button id="profile-tab-exploration" class="profile-tab" role="tab" type="button"
+              :aria-selected="activeProfileTab === 'exploration'" aria-controls="profile-panel-exploration"
+              :tabindex="activeProfileTab === 'exploration' ? 0 : -1" :disabled="!profile"
+              @click="activeProfileTab = 'exploration'">
+              <span aria-hidden="true">🧭</span> Exploration map
+            </button>
+            <button id="profile-tab-interests" class="profile-tab" role="tab" type="button"
+              :aria-selected="activeProfileTab === 'interests'" aria-controls="profile-panel-interests"
+              :tabindex="activeProfileTab === 'interests' ? 0 : -1" :disabled="!profile"
+              @click="activeProfileTab = 'interests'">
+              <span aria-hidden="true">✨</span> Interests
+            </button>
+          </nav>
 
-          <input
-            id="profile-name"
-            v-model="profileName"
-            placeholder="Your name"
-            maxlength="80"
-            required
-          />
+          <div class="profile-panel">
+            <section id="profile-panel-background" v-show="activeProfileTab === 'background'"
+              role="tabpanel" aria-labelledby="profile-tab-background" tabindex="0">
+              <form class="profile-card" @submit.prevent="saveProfile">
+                <label for="profile-name">Your Name</label>
+                <input id="profile-name" v-model="profileName" placeholder="Your name" maxlength="80" required />
+                <label for="profile-about">What's your life story? (optional)</label>
+                <textarea id="profile-about" v-model="profileAbout"
+                  placeholder="I like soccer, music, drawing, movies..." rows="5"
+                  aria-describedby="profile-guidance"></textarea>
+                <p id="profile-guidance" class="profile-guidance">Saved changes apply only to new adventures.</p>
+                <button class="button button-primary" type="submit" :disabled="loading || !profileName.trim()">
+                  {{ loading ? "Saving profile..." : profile ? "Save profile" : "Let's explore!" }}
+                  <AppIcon v-if="!loading && !profile" name="arrow-right" />
+                </button>
+                <button v-if="profile" class="button button-light" type="button"
+                  :disabled="navigationBusy" @click="cancelProfile">Cancel</button>
+              </form>
+            </section>
 
-          <label for="profile-about">
-            What's your life story? (optional)
-          </label>
+            <section id="profile-panel-exploration" v-show="activeProfileTab === 'exploration'"
+              class="exploration-map" role="tabpanel" aria-labelledby="profile-tab-exploration" tabindex="0">
+              <div class="exploration-map-heading">
+                <h2>Your exploration map</h2>
+                <span>{{ exploredActivities.length }} {{ exploredActivities.length === 1 ? "interest" : "interests" }} explored</span>
+              </div>
+              <div v-if="exploredActivities.length" class="exploration-map-canvas">
+                <svg class="exploration-map-spokes" viewBox="0 0 1000 1000" aria-hidden="true">
+                  <line v-for="activity in exploredActivities" :key="activity.activity"
+                    x1="500" y1="500" :x2="activity.x * 10" :y2="activity.y * 10" />
+                </svg>
+                <div class="exploration-map-center" aria-label="You">
+                  <span aria-hidden="true">🧭</span>
+                  <strong>{{ profileName || profile?.name }}</strong>
+                </div>
+                <div class="exploration-map-branches" aria-label="Explored interests">
+                  <button v-for="activity in exploredActivities" :key="activity.activity"
+                    class="exploration-map-node" :style="{ left: `${activity.x}%`, top: `${activity.y}%` }"
+                    type="button" :disabled="navigationBusy" @click="openStory(activity)">
+                    <span class="exploration-map-icon" aria-hidden="true">{{ activityEmoji(activity.name) }}</span>
+                    <span class="exploration-map-name">{{ activity.name }}</span>
+                    <span class="exploration-map-status" :class="{ completed: activity.status === 'completed' }">
+                      {{ activity.status === "completed" ? "Completed" : "In progress" }}
+                    </span>
+                  </button>
+                </div>
+              </div>
+              <p v-else class="profile-empty-state">Your map will grow as you start exploring activities.</p>
+            </section>
 
-          <textarea
-            id="profile-about"
-            v-model="profileAbout"
-            placeholder="I like soccer, music, drawing, movies..."
-            rows="5"
-            aria-describedby="profile-guidance"
-          ></textarea>
-          <p id="profile-guidance" class="profile-guidance">Saved changes apply only to new adventures.</p>
-
-          <button
-            class="button button-primary"
-            type="submit"
-            :disabled="loading || !profileName.trim()"
-          >
-            {{
-              loading
-                ? "Saving profile..."
-                : profile ? "Save profile" : "Let's explore!"
-            }}
-            <AppIcon v-if="!loading && !profile" name="arrow-right" />
-          </button>
-          <button v-if="profile" class="button button-light" type="button" :disabled="navigationBusy" @click="cancelProfile">Cancel</button>
-        </form>
-
-        <section v-if="profile && exploredActivities.length" class="exploration-map" aria-labelledby="exploration-map-title">
-          <div class="exploration-map-heading">
-            <h2 id="exploration-map-title">Your exploration map</h2>
-            <span>{{ exploredActivities.length }} {{ exploredActivities.length === 1 ? "interest" : "interests" }} explored</span>
+            <section id="profile-panel-interests" v-show="activeProfileTab === 'interests'"
+              class="profile-interests" role="tabpanel" aria-labelledby="profile-tab-interests" tabindex="0">
+              <h2>Your Interests</h2>
+              <ul v-if="interestedActivities.length" class="interest-list">
+                <li v-for="activity in interestedActivities" :key="activity.activity">
+                  <button class="interest-row" type="button" :disabled="navigationBusy"
+                    :aria-label="interestProgress[activity.activity] ? `${activity.name}. ${interestProgress[activity.activity].description}` : activity.name"
+                    @click="openStory(activity)">
+                    <span class="interest-row-icon" aria-hidden="true">{{ activityEmoji(activity.name) }}</span>
+                    <span class="interest-row-body">
+                      <span>{{ activity.name }}</span>
+                      <span v-if="interestProgress[activity.activity]" class="interest-progress-track" aria-hidden="true"
+                        :title="interestProgress[activity.activity].description">
+                        <span :style="{ width: `${interestProgress[activity.activity].percent}%` }"></span>
+                      </span>
+                    </span>
+                    <AppIcon class="interest-row-arrow" name="arrow-right" :size="23" />
+                  </button>
+                </li>
+              </ul>
+              <p v-else class="profile-empty-state">Save activities you like and they’ll show up here.</p>
+            </section>
           </div>
-          <div class="exploration-map-canvas">
-            <svg class="exploration-map-spokes" viewBox="0 0 1000 1000" aria-hidden="true">
-              <line
-                v-for="activity in exploredActivities"
-                :key="activity.activity"
-                x1="500"
-                y1="500"
-                :x2="activity.x * 10"
-                :y2="activity.y * 10"
-              />
-            </svg>
-            <div class="exploration-map-center" aria-label="You">
-              <span aria-hidden="true">🧭</span>
-              <strong>{{ profileName || profile.name }}</strong>
-            </div>
-            <div class="exploration-map-branches" aria-label="Explored interests">
-              <button
-                v-for="activity in exploredActivities"
-                :key="activity.activity"
-                class="exploration-map-node"
-                :style="{ left: `${activity.x}%`, top: `${activity.y}%` }"
-                type="button"
-                :disabled="navigationBusy"
-                @click="openStory(activity)"
-              >
-                <span class="exploration-map-icon" aria-hidden="true">{{ activityEmoji(activity.name) }}</span>
-                <span class="exploration-map-name">{{ activity.name }}</span>
-                <span class="exploration-map-status" :class="{ completed: activity.status === 'completed' }">
-                  {{ activity.status === "completed" ? "Completed" : "In progress" }}
-                </span>
-              </button>
-            </div>
-          </div>
-        </section>
+        </div>
 
-        <section v-if="profile && interestedActivities.length" class="profile-interests" aria-labelledby="your-interests">
-          <h2 id="your-interests">Your Interests</h2>
-          <ul class="interest-list">
-            <li v-for="activity in interestedActivities" :key="activity.activity">
-              <button class="interest-row" type="button" :disabled="navigationBusy"
-                :aria-label="interestProgress[activity.activity] ? `${activity.name}. ${interestProgress[activity.activity].description}` : activity.name"
-                @click="openStory(activity)">
-                <span class="interest-row-icon" aria-hidden="true">{{ activityEmoji(activity.name) }}</span>
-                <span class="interest-row-body">
-                  <span>{{ activity.name }}</span>
-                  <span v-if="interestProgress[activity.activity]" class="interest-progress-track" aria-hidden="true"
-                    :title="interestProgress[activity.activity].description">
-                    <span :style="{ width: `${interestProgress[activity.activity].percent}%` }"></span>
-                  </span>
-                </span>
-                <AppIcon class="interest-row-arrow" name="arrow-right" :size="23" />
-              </button>
-            </li>
-          </ul>
-        </section>
         <section v-if="account" class="account-danger" aria-label="Account deletion">
           <button v-if="!showDeleteAccount" class="button button-danger-outline" type="button"
             :disabled="navigationBusy" @click="toggleDeleteAccount">Delete account</button>
