@@ -8,8 +8,9 @@ import { chapterProgress } from "./utils/storyProgress";
 import { savedStoryLocation, storyUrl } from "./utils/storyLocation";
 import AppIcon from "./components/AppIcon.vue";
 import AvatarRenderer from "./components/AvatarRenderer.vue";
+import ItemThumb from "./components/ItemThumb.vue";
 import RewardBadge from "./components/RewardBadge.vue";
-import { emptyEquipped, FACE_ITEMS, isMascotId, MASCOT_BASES, MASCOT_OPTIONS, mascotWearsTops, STARTER_ITEM_KEYS, type FaceSlot, type MascotId } from "./avatar/faceItems";
+import { emptyEquipped, FACE_ITEMS, isMascotId, MASCOT_BASES, MASCOT_OPTIONS, mascotWearsTops, rewardViewBox, STARTER_ITEM_KEYS, type FaceSlot, type MascotId } from "./avatar/faceItems";
 
 import {
   api,
@@ -91,6 +92,7 @@ const error = ref("");
 const message = ref("");
 
 const equippedFace = ref(emptyEquipped());
+const bareEquipped = emptyEquipped();
 const selectedMascot = ref<MascotId>("human");
 const avatarPulse = ref(false);
 const avatarReady = ref(false);
@@ -698,17 +700,21 @@ const wardrobeSections: { slot: FaceSlot; title: string; empty: string }[] = [
 ];
 
 function itemsInSlot(slot: FaceSlot) {
-  if (slot === "shirt" && !mascotWearsTops(selectedMascot.value)) return [];
   const seen = new Set<string>();
-  const rows: { id: string; name: string; slot: FaceSlot; sectionId: string; activityName: string }[] = [];
-  const add = (activityName: string, sectionId: string) => {
-    const item = FACE_ITEMS[activityName];
-    if (!item || item.slot !== slot || seen.has(item.id)) return;
+  const rows: { id: string; name: string; slot: FaceSlot; sectionId: string; activityName: string; svg: string; locked: boolean }[] = [];
+  for (const [activityName, item] of Object.entries(FACE_ITEMS)) {
+    if (item.slot !== slot || seen.has(item.id)) continue;
     seen.add(item.id);
-    rows.push({ id: item.id, name: item.name, slot: item.slot, sectionId, activityName });
-  };
-  for (const key of STARTER_ITEM_KEYS) add(key, key);
-  for (const item of unlockedFaceItems.value) add(item.activityName, item.sectionId);
+    rows.push({
+      id: item.id,
+      name: item.name,
+      slot: item.slot,
+      sectionId: activityName,
+      activityName,
+      svg: item.svg,
+      locked: !canWear(activityName),
+    });
+  }
   return rows;
 }
 
@@ -1193,27 +1199,46 @@ onMounted(() => {
           <div class="avatar-wardrobe">
             <section class="wardrobe-section">
               <h2>Choose your companion</h2>
-              <div class="hat-buttons">
+              <div class="wardrobe-icons">
                 <button
                   v-for="mascot in MASCOT_OPTIONS"
                   :key="mascot.id"
+                  class="wardrobe-icon companion"
                   type="button"
                   :class="{ active: selectedMascot === mascot.id }"
+                  :aria-label="mascot.name"
+                  :aria-pressed="selectedMascot === mascot.id"
+                  :title="mascot.name"
                   @click="selectMascot(mascot.id)"
-                >{{ mascot.name }}</button>
+                >
+                  <AvatarRenderer :mascot-id="mascot.id" :equipped-items="bareEquipped" :size="52" label="" />
+                </button>
               </div>
             </section>
             <section v-for="section in visibleWardrobeSections" :key="section.slot" class="wardrobe-section">
               <h2>{{ section.title }}</h2>
-              <p v-if="itemsInSlot(section.slot).length === 0">{{ section.empty }}</p>
-              <div v-else class="hat-buttons">
+              <div class="wardrobe-icons">
                 <button
                   v-for="item in itemsInSlot(section.slot)"
-                  :key="item.sectionId"
+                  :key="item.id"
+                  class="wardrobe-icon"
                   type="button"
-                  :class="{ active: isWorn(item.activityName) }"
+                  :class="{ active: isWorn(item.activityName), locked: item.locked }"
+                  :aria-label="item.locked ? `${item.name}, locked` : item.name"
+                  :aria-pressed="isWorn(item.activityName)"
+                  :aria-disabled="item.locked"
+                  :title="item.locked ? `${item.name} is locked` : item.name"
                   @click="toggleFaceItem(item.activityName)"
-                >{{ item.name }}</button>
+                >
+                  <ItemThumb :markup="item.svg" :viewBox="rewardViewBox(item.slot)" />
+                  <span v-if="item.locked" class="wardrobe-lock" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                      <rect x="5" y="10" width="14" height="10" rx="2" fill="#1d3557" stroke="#ffffff" stroke-width="1.6" />
+                      <path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#ffffff" stroke-width="4" />
+                      <path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#1d3557" stroke-width="2" />
+                    </svg>
+                  </span>
+                </button>
               </div>
             </section>
           </div>

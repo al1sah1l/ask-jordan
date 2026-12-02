@@ -1685,6 +1685,15 @@ textarea:focus-visible { outline: 3px solid var(--aqua); outline-offset: 3px; }
 .wardrobe-section { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
 .wardrobe-section h2 { margin: 0; font-size: 1rem; }
 .wardrobe-section p { margin: 0; color: var(--text-muted); font-size: 13px; }
+.wardrobe-icons { display: flex; flex-wrap: wrap; gap: 10px; }
+.wardrobe-icon { position: relative; width: 56px; height: 56px; display: grid; place-items: center; padding: 6px; border: 2px solid #d5e8e8; border-radius: 16px; background: linear-gradient(160deg, #f7fbfb, #e7f4f8); cursor: pointer; }
+.wardrobe-icon.companion { padding: 0; border-radius: 50%; overflow: hidden; background: linear-gradient(160deg, #dff4ec, #cbe9f8); }
+.wardrobe-icon.active { border-color: #2563eb; box-shadow: 0 0 0 2px #2563eb; }
+.wardrobe-icon.locked { cursor: default; }
+.wardrobe-icon .item-thumb { width: 40px; height: 40px; display: block; }
+.wardrobe-icon .avatar-renderer { width: 56px; height: 56px; }
+.wardrobe-lock { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.wardrobe-lock svg { width: 22px; height: 22px; }
 @keyframes avatar-unlock {
   0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.55); }
   100% { box-shadow: 0 0 0 18px rgba(37, 99, 235, 0); }
