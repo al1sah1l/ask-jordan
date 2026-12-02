@@ -308,9 +308,11 @@ async function completeExploration() {
   error.value = "";
   notice.value = "";
   let mutationError: unknown;
+  let grantedItem: string | null = null;
 
   try {
-    await api.completeProgressiveExploration(props.storyId, chapter.chapter);
+    const completed = await api.completeProgressiveExploration(props.storyId, chapter.chapter);
+    grantedItem = completed.item;
   } catch (err) {
     mutationError = err;
   }
@@ -320,7 +322,9 @@ async function completeExploration() {
     if (mutationError) {
       error.value = friendlyError(mutationError, "Couldn't confirm your exploration was completed.");
     } else {
-      notice.value = "Exploration completed! You can revisit your saved chapters and reflections anytime.";
+      notice.value = grantedItem
+        ? "Exploration completed. You earned an item. Open Avatar to wear it."
+        : "Exploration completed! You can revisit your saved chapters and reflections anytime.";
     }
   } catch (err) {
     error.value = friendlyError(err, "Couldn't reload your completion status. Please retry loading.");

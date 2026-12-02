@@ -22,6 +22,9 @@ Slot is HEAD or BODY
 
 opaque WornSet
   The items a user is wearing, each with its slot. Empty when the user holds items but wears none.
+
+opaque HoldingSet
+  The item identifiers a user holds. Empty when nothing has been granted.
 ```
 
 ## State
@@ -75,6 +78,14 @@ clear (user: User, slot: Slot) : returns (user: User, slot: Slot)
   then
     remove it from slot
     returns user, slot
+
+listHoldings (user: User) : returns (holdings: HoldingSet)
+  where user has no holdings
+  then
+    returns holdings
+  where user has any holdings
+  then
+    returns holdings
 
 getEquipped (user: User) : returns (worn: WornSet)
   where user has no holdings

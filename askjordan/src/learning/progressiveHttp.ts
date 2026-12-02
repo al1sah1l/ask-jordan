@@ -1,6 +1,7 @@
 
 import type { Db } from "mongodb";
 import { SessioningConcept, UnknownSession } from "../concepts/Sessioning.ts";
+import { AlreadyHolds, AvatarCustomizingConcept } from "../concepts/AvatarCustomizing.ts";
 import { AccountConcept, NoProfile } from "../concepts/Account.ts";
 import { CatalogEntryNotFound } from "../concepts/InterestCollection.ts";
 import { StoryAlreadyExists } from "../concepts/StoryGeneration.ts";
@@ -99,6 +100,7 @@ export function createProgressiveHttpHandler(
 ) {
   const sessioning = new SessioningConcept(database);
   const accounts = new AccountConcept(database);
+  const avatars = new AvatarCustomizingConcept(database);
   const reflecting = new ReflectingConcept(database);
 
   // Mutations through the progressive handler are serialized.
@@ -395,10 +397,20 @@ export function createProgressiveHttpHandler(
 
         if (!(await saveState())) return json({ error: "PERSISTENCE_FAILED" }, 503);
 
+        let item: string | null = null;
+        try {
+          await avatars.grant({ user, item: story.activity });
+          item = story.activity;
+        } catch (error) {
+          if (error instanceof AlreadyHolds) item = story.activity;
+          else console.error("Avatar grant failed:", error);
+        }
+
         return json({
           story: input.story,
           exploration: completed.exploration,
           status: "completed",
+          item,
         });
       } catch (error) {
         if (error instanceof ProgressiveStoryNotFound) return json({ error: "NOT_FOUND" }, 404);

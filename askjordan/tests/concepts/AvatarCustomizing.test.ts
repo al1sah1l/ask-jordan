@@ -25,6 +25,14 @@ afterAll(async () => {
   await testDb?.close();
 });
 
+test("listHoldings is empty until an item is granted", async () => {
+  expect(await avatars.listHoldings({ user: "sam" })).toEqual({ holdings: [] });
+  await avatars.grant({ user: "sam", item: "cap" });
+  await avatars.grant({ user: "sam", item: "scarf" });
+  expect(await avatars.listHoldings({ user: "sam" })).toEqual({ holdings: ["cap", "scarf"] });
+  expect(await avatars.listHoldings({ user: "alex" })).toEqual({ holdings: [] });
+});
+
 test("principle: a granted item can be worn, replaced, and removed from a slot", async () => {
   await expect(avatars.getEquipped({ user: "sam" })).rejects.toBeInstanceOf(NoHoldings);
 

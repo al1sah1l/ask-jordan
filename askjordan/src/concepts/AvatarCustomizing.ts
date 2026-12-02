@@ -64,6 +64,11 @@ export class AvatarCustomizingConcept {
     return { user, slot: wearing };
   }
 
+  async listHoldings({ user }: { user: string }) {
+    const rows = await this.holdings.find({ user }).sort({ item: 1 }).toArray();
+    return { holdings: rows.map(({ item }) => item) };
+  }
+
   async getEquipped({ user }: { user: string }) {
     const holdings = await this.holdings.countDocuments({ user });
     if (holdings === 0) {

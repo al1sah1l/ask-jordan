@@ -170,6 +170,7 @@ test("Beta full HTTP journey: register, profile, interest, progressive story, re
     }, cookie);
     expect(completed.status).toBe(200);
     expect(completed.body.status).toBe("completed");
+    expect(completed.body.item).toBe(activity);
 
     history = await post("/explorations/history", {}, cookie);
     expect(history.body.explorations).toEqual(expect.arrayContaining([

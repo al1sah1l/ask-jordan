@@ -9,6 +9,7 @@ import { ApplicationPersistence } from "./persistence.ts";
 import { createProgressiveHttpHandler } from "./learning/progressiveHttp.ts";
 import { createAccountDeletionHandler } from "./accountDeletionHttp.ts";
 import { createRecoveryHandler } from "./recoveryHttp.ts";
+import { createAvatarHandler } from "./avatarHttp.ts";
 import { ApplicationRequestGate } from "./applicationRequestGate.ts";
 import { createInterestSuggestionHttpHandler } from "./interestSuggestionHttp.ts";
 
@@ -35,6 +36,7 @@ const progressiveHttp = createProgressiveHttpHandler(application, db, persistenc
 const interestSuggestions = createInterestSuggestionHttpHandler(application, db, persistence);
 const deleteAccount = createAccountDeletionHandler(application, db, persistence);
 const recovery = createRecoveryHandler(db);
+const avatar = createAvatarHandler(db);
 const requests = new ApplicationRequestGate();
 
 const persistentPaths = new Set([
@@ -58,13 +60,16 @@ async function api(request: Request): Promise<Response> {
   const path = new URL(request.url).pathname;
   const isDeletion = path === "/api/account/delete";
   const isRecovery = path === "/api/auth/recover" || path === "/api/auth/reset";
+  const isAvatar = path.startsWith("/api/avatar/");
 
   return requests.run(
     () => isDeletion
       ? deleteAccount(request)
       : isRecovery
         ? recovery(request)
-        : existingApi(request),
+        : isAvatar
+          ? avatar(request)
+          : existingApi(request),
     isDeletion,
   );
 }

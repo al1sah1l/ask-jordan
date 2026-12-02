@@ -155,6 +155,9 @@ function messageFor(code: string, status: number): string {
     GENERATION_FAILED: "We couldn't generate your story right now. Please retry.",
     PERSISTENCE_FAILED: "We couldn't confirm that your progress was saved. Reload before trying again.",
     INTERNAL_ERROR: "Something went wrong. Please try again.",
+    NOT_HOLDING: "You can only wear an item you have been given.",
+    INVALID_SLOT: "An item can be worn on your head or your body.",
+    NOT_WEARING: "Nothing is worn there.",
     FORBIDDEN: "This request is not allowed from this page.",
     DELETE_CONFIRMATION_REQUIRED: "Type your username exactly to confirm account deletion.",
     DELETE_PASSWORD_REQUIRED: "Enter your password to delete your account.",
@@ -377,9 +380,21 @@ export const api = {
   },
 
   completeProgressiveExploration(story: string, chapter: string) {
-    return post<{ story: string; exploration: string; status: "completed" }>(
+    return post<{ story: string; exploration: string; status: "completed"; item: string | null }>(
       "/stories/progressive/complete", { story, chapter },
     );
+  },
+
+  avatarWardrobe() {
+    return post<{ holdings: string[]; worn: { slot: "HEAD" | "BODY"; item: string }[] }>("/avatar/wardrobe");
+  },
+
+  equipAvatarItem(item: string, slot: "HEAD" | "BODY") {
+    return post<{ user: string; slot: "HEAD" | "BODY"; item: string }>("/avatar/equip", { item, slot });
+  },
+
+  clearAvatarSlot(slot: "HEAD" | "BODY") {
+    return post<{ user: string; slot: "HEAD" | "BODY" }>("/avatar/clear", { slot });
   },
 
   getExplorations() {

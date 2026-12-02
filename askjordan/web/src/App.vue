@@ -7,6 +7,9 @@ import { freezeLeavingItem, restoreEnteringItem } from "./utils/motion";
 import { chapterProgress } from "./utils/storyProgress";
 import { savedStoryLocation, storyUrl } from "./utils/storyLocation";
 import AppIcon from "./components/AppIcon.vue";
+import AvatarRenderer from "./components/AvatarRenderer.vue";
+import RewardBadge from "./components/RewardBadge.vue";
+import { emptyEquipped, FACE_ITEMS, isMascotId, MASCOT_BASES, MASCOT_OPTIONS, mascotWearsTops, STARTER_ITEM_KEYS, type FaceSlot, type MascotId } from "./avatar/faceItems";
 
 import {
   api,
@@ -20,7 +23,7 @@ import {
   type StorySummary,
 } from "./api/client";
 
-type Screen = "auth" | "account-error" | "profile" | "activities" | "story";
+type Screen = "auth" | "account-error" | "profile" | "activities" | "story" | "avatar";
 type AuthMode = "sign-in" | "register" | "recover" | "reset";
 type ProfileTab = "background" | "exploration" | "interests";
 
@@ -86,6 +89,12 @@ const navigationBusy = computed(() => loading.value || initializing.value || rea
 const profileReturnScreen = ref<Screen>("activities");
 const error = ref("");
 const message = ref("");
+
+const equippedFace = ref(emptyEquipped());
+const selectedMascot = ref<MascotId>("human");
+const avatarPulse = ref(false);
+const avatarReady = ref(false);
+let knownUnlocked = new Set<string>();
 
 const selectedStory = ref<string | null>(null);
 const selectedActivityName = ref("");
@@ -165,6 +174,11 @@ const suggestedActivities = computed(() =>
   }),
 );
 
+function isRewardUnlocked(name: string) {
+  if (STARTER_ITEM_KEYS.includes(name)) return true;
+  return exploredActivities.value.some((activity) => activity.name === name && activity.status === "completed");
+}
+
 function activityEmoji(name: string): string {
   if (name.includes("Photo")) return "📷";
   if (name.includes("Film")) return "🎬";
@@ -224,6 +238,7 @@ async function loadCatalog() {
     ]),
   );
   void loadInterestProgress(storiesResponse.stories);
+  syncAvatarUnlocks();
   return storiesResponse.stories;
 }
 
@@ -443,6 +458,11 @@ function clearAccountState() {
     interestProgress.value = {};
     progressRevision++;
 
+    equippedFace.value = emptyEquipped();
+    selectedMascot.value = "human";
+    avatarPulse.value = false;
+    avatarReady.value = false;
+    knownUnlocked = new Set();
     selectedStory.value = null;
     selectedActivityName.value = "";
     search.value = "";
@@ -578,6 +598,161 @@ async function goHome() {
   }
 }
 
+const unlockedFaceItems = computed(() =>
+  exploredActivities.value.flatMap((activity) => {
+    if (activity.status !== "completed") return [];
+    const item = FACE_ITEMS[activity.name];
+    return item ? [{ ...item, sectionId: activity.activity, activityName: activity.name }] : [];
+  }),
+);
+
+const avatarLabel = computed(() => {
+  const companion = MASCOT_BASES[selectedMascot.value].name;
+  const worn = (Object.entries(equippedFace.value) as [FaceSlot, string | null][])
+    .flatMap(([slot, name]) => name && (slot !== "shirt" || mascotWearsTops(selectedMascot.value)) ? [`${FACE_ITEMS[name]?.name ?? name} on the ${slot}`] : []);
+  if (worn.length) return `${companion}, with ${worn.join(", ")}`;
+  return mascotWearsTops(selectedMascot.value) ? `${companion}, wearing the plain shirt` : companion;
+});
+
+function faceStorageKey() {
+  return account.value ? `ask-jordan-face:${account.value}` : "";
+}
+
+function loadFaceState() {
+  const equipped = emptyEquipped();
+  let mascot: MascotId = "human";
+  const key = faceStorageKey();
+  const stored = key ? window.localStorage.getItem(key) : null;
+  if (!stored) return { equipped, mascot };
+  try {
+    const parsed = JSON.parse(stored) as {
+      selectedMascotId?: string;
+      equipped?: Partial<Record<FaceSlot, string | null>>;
+    } & Partial<Record<FaceSlot, string | null>>;
+    if (typeof parsed.selectedMascotId === "string" && isMascotId(parsed.selectedMascotId)) {
+      mascot = parsed.selectedMascotId;
+    }
+    const slots = parsed.equipped ?? parsed;
+    for (const slot of Object.keys(equipped) as FaceSlot[]) {
+      const name = slots[slot];
+      if (typeof name === "string" && FACE_ITEMS[name]?.slot === slot) equipped[slot] = name;
+    }
+  } catch {
+    return { equipped: emptyEquipped(), mascot: "human" as MascotId };
+  }
+  return { equipped, mascot };
+}
+
+function saveEquipped() {
+  const key = faceStorageKey();
+  if (!key) return;
+  window.localStorage.setItem(key, JSON.stringify({
+    selectedMascotId: selectedMascot.value,
+    equipped: equippedFace.value,
+  }));
+}
+
+function pulseAvatar() {
+  avatarPulse.value = false;
+  requestAnimationFrame(() => {
+    avatarPulse.value = true;
+    window.setTimeout(() => { avatarPulse.value = false; }, 1600);
+  });
+}
+
+function syncAvatarUnlocks() {
+  if (!account.value) return;
+  const items = unlockedFaceItems.value;
+  const next = new Set(items.map((item) => item.sectionId));
+  if (!avatarReady.value) {
+    avatarReady.value = true;
+    const stored = loadFaceState();
+    equippedFace.value = stored.equipped;
+    selectedMascot.value = stored.mascot;
+    for (const item of items) {
+      if (!equippedFace.value[item.slot]) equippedFace.value[item.slot] = item.activityName;
+    }
+    knownUnlocked = next;
+    saveEquipped();
+    return;
+  }
+  let changed = false;
+  for (const item of items) {
+    if (!knownUnlocked.has(item.sectionId)) {
+      equippedFace.value = { ...equippedFace.value, [item.slot]: item.activityName };
+      changed = true;
+    }
+  }
+  knownUnlocked = next;
+  if (changed) {
+    saveEquipped();
+    pulseAvatar();
+  }
+}
+
+const wardrobeSections: { slot: FaceSlot; title: string; empty: string }[] = [
+  { slot: "shirt", title: "Choose a top", empty: "Finish an exploration to unlock a top." },
+  { slot: "eyewear", title: "Choose glasses", empty: "Finish an exploration to unlock glasses." },
+  { slot: "hat", title: "Choose a hat", empty: "Finish an exploration to unlock a hat." },
+  { slot: "prop", title: "Choose a prop", empty: "Finish an exploration to unlock a prop." },
+];
+
+function itemsInSlot(slot: FaceSlot) {
+  if (slot === "shirt" && !mascotWearsTops(selectedMascot.value)) return [];
+  const seen = new Set<string>();
+  const rows: { id: string; name: string; slot: FaceSlot; sectionId: string; activityName: string }[] = [];
+  const add = (activityName: string, sectionId: string) => {
+    const item = FACE_ITEMS[activityName];
+    if (!item || item.slot !== slot || seen.has(item.id)) return;
+    seen.add(item.id);
+    rows.push({ id: item.id, name: item.name, slot: item.slot, sectionId, activityName });
+  };
+  for (const key of STARTER_ITEM_KEYS) add(key, key);
+  for (const item of unlockedFaceItems.value) add(item.activityName, item.sectionId);
+  return rows;
+}
+
+function isWorn(activityName: string) {
+  const item = FACE_ITEMS[activityName];
+  if (!item) return false;
+  const worn = equippedFace.value[item.slot];
+  return worn === activityName || (!!worn && FACE_ITEMS[worn]?.id === item.id);
+}
+
+function canWear(activityName: string) {
+  const item = FACE_ITEMS[activityName];
+  if (!item) return false;
+  if (item.slot === "shirt" && !mascotWearsTops(selectedMascot.value)) return false;
+  if (STARTER_ITEM_KEYS.includes(activityName)) return true;
+  return unlockedFaceItems.value.some((unlocked) => unlocked.activityName === activityName);
+}
+
+const visibleWardrobeSections = computed(() =>
+  wardrobeSections.filter((section) => section.slot !== "shirt" || mascotWearsTops(selectedMascot.value)),
+);
+
+function selectMascot(id: MascotId) {
+  selectedMascot.value = id;
+  saveEquipped();
+}
+
+function toggleFaceItem(activityName: string) {
+  const item = FACE_ITEMS[activityName];
+  if (!item || !canWear(activityName)) return;
+  equippedFace.value = {
+    ...equippedFace.value,
+    [item.slot]: isWorn(activityName) ? null : activityName,
+  };
+  saveEquipped();
+}
+
+function openAvatar() {
+  if (navigationBusy.value || !account.value) return;
+  error.value = "";
+  message.value = "";
+  screen.value = "avatar";
+}
+
 async function editProfile() {
   if (navigationBusy.value || !profile.value) return;
   profileReturnScreen.value = screen.value;
@@ -673,6 +848,15 @@ onMounted(() => {
         <span>
           Hi, {{ profile?.name || account }}!
         </span>
+        <button
+          class="nav-avatar"
+          type="button"
+          aria-label="Your avatar"
+          :disabled="navigationBusy"
+          @click="openAvatar"
+        >
+          <AvatarRenderer :mascot-id="selectedMascot" :equipped-items="equippedFace" :size="36" :label="avatarLabel" />
+        </button>
 
         <button v-if="profile && screen !== 'profile'" class="button button-light" :disabled="navigationBusy" @click="editProfile">Profile</button>
         <button
@@ -877,7 +1061,7 @@ onMounted(() => {
             <button id="profile-tab-background" class="profile-tab" role="tab" type="button"
               :aria-selected="activeProfileTab === 'background'" aria-controls="profile-panel-background"
               :tabindex="activeProfileTab === 'background' ? 0 : -1" @click="activeProfileTab = 'background'">
-              <span aria-hidden="true">👤</span> Background
+              <span aria-hidden="true">👤</span> About you
             </button>
             <button id="profile-tab-exploration" class="profile-tab" role="tab" type="button"
               :aria-selected="activeProfileTab === 'exploration'" aria-controls="profile-panel-exploration"
@@ -899,7 +1083,7 @@ onMounted(() => {
               <form class="profile-card" @submit.prevent="saveProfile">
                 <label for="profile-name">Your Name</label>
                 <input id="profile-name" v-model="profileName" placeholder="Your name" maxlength="80" required />
-                <label for="profile-about">What's your life story? (optional)</label>
+                <label for="profile-about">Tell us a bit about you. (optional)</label>
                 <textarea id="profile-about" v-model="profileAbout"
                   placeholder="I like soccer, music, drawing, movies..." rows="5"
                   aria-describedby="profile-guidance"></textarea>
@@ -919,16 +1103,22 @@ onMounted(() => {
                 <h2>Your exploration map</h2>
                 <span>{{ exploredActivities.length }} {{ exploredActivities.length === 1 ? "interest" : "interests" }} explored</span>
               </div>
-              <div v-if="exploredActivities.length" class="exploration-map-canvas">
-                <svg class="exploration-map-spokes" viewBox="0 0 1000 1000" aria-hidden="true">
+              <div class="exploration-map-canvas">
+                <svg v-if="exploredActivities.length" class="exploration-map-spokes" viewBox="0 0 1000 1000" aria-hidden="true">
                   <line v-for="activity in exploredActivities" :key="activity.activity"
                     x1="500" y1="500" :x2="activity.x * 10" :y2="activity.y * 10" />
                 </svg>
-                <div class="exploration-map-center" aria-label="You">
-                  <span aria-hidden="true">🧭</span>
-                  <strong>{{ profileName || profile?.name }}</strong>
-                </div>
-                <div class="exploration-map-branches" aria-label="Explored interests">
+                <button
+                  class="exploration-map-center"
+                  :class="{ pulse: avatarPulse }"
+                  type="button"
+                  :disabled="navigationBusy"
+                  aria-label="Open your avatar"
+                  @click="openAvatar"
+                >
+                  <AvatarRenderer :mascot-id="selectedMascot" :equipped-items="equippedFace" :size="160" label="" />
+                </button>
+                <div v-if="exploredActivities.length" class="exploration-map-branches" aria-label="Explored interests">
                   <button v-for="activity in exploredActivities" :key="activity.activity"
                     class="exploration-map-node" :style="{ left: `${activity.x}%`, top: `${activity.y}%` }"
                     type="button" :disabled="navigationBusy" @click="openStory(activity)">
@@ -940,7 +1130,7 @@ onMounted(() => {
                   </button>
                 </div>
               </div>
-              <p v-else class="profile-empty-state">Your map will grow as you start exploring activities.</p>
+              <p v-if="!exploredActivities.length" class="profile-empty-state">Your map will grow as you start exploring activities.</p>
             </section>
 
             <section id="profile-panel-interests" v-show="activeProfileTab === 'interests'"
@@ -968,7 +1158,7 @@ onMounted(() => {
           </div>
         </div>
 
-        <section v-if="account" class="account-danger" aria-label="Account deletion">
+        <section v-if="account && activeProfileTab === 'background'" class="account-danger" aria-label="Account deletion">
           <button v-if="!showDeleteAccount" class="button button-danger-outline" type="button"
             :disabled="navigationBusy" @click="toggleDeleteAccount">Delete account</button>
           <MotionReveal :show="showDeleteAccount">
@@ -990,6 +1180,44 @@ onMounted(() => {
             </form>
           </MotionReveal>
         </section>
+      </section>
+
+      <!-- AVATAR -->
+      <section v-else-if="screen === 'avatar'" key="avatar" class="avatar-page">
+        <button class="button button-light avatar-back" type="button" :disabled="navigationBusy" @click="goHome">Back</button>
+        <h1>Your avatar</h1>
+        <div class="avatar-layout">
+          <div class="map-node-preview">
+            <AvatarRenderer :mascot-id="selectedMascot" :equipped-items="equippedFace" :size="160" :label="avatarLabel" />
+          </div>
+          <div class="avatar-wardrobe">
+            <section class="wardrobe-section">
+              <h2>Choose your companion</h2>
+              <div class="hat-buttons">
+                <button
+                  v-for="mascot in MASCOT_OPTIONS"
+                  :key="mascot.id"
+                  type="button"
+                  :class="{ active: selectedMascot === mascot.id }"
+                  @click="selectMascot(mascot.id)"
+                >{{ mascot.name }}</button>
+              </div>
+            </section>
+            <section v-for="section in visibleWardrobeSections" :key="section.slot" class="wardrobe-section">
+              <h2>{{ section.title }}</h2>
+              <p v-if="itemsInSlot(section.slot).length === 0">{{ section.empty }}</p>
+              <div v-else class="hat-buttons">
+                <button
+                  v-for="item in itemsInSlot(section.slot)"
+                  :key="item.sectionId"
+                  type="button"
+                  :class="{ active: isWorn(item.activityName) }"
+                  @click="toggleFaceItem(item.activityName)"
+                >{{ item.name }}</button>
+              </div>
+            </section>
+          </div>
+        </div>
       </section>
 
       <!-- ACTIVITIES -->
@@ -1039,6 +1267,7 @@ onMounted(() => {
               :key="suggestion.suggestion"
               class="activity-card suggestion-card"
             >
+              <RewardBadge :activity-name="suggestion.name" :unlocked="isRewardUnlocked(suggestion.name)" />
               <div class="activity-icon" aria-hidden="true">
                 {{ activityEmoji(suggestion.name) }}
               </div>
@@ -1082,6 +1311,7 @@ onMounted(() => {
             :key="activity.activity"
             class="activity-card"
           >
+            <RewardBadge :activity-name="activity.name" :unlocked="isRewardUnlocked(activity.name)" />
             <div class="activity-icon">
               {{ activityEmoji(activity.name) }}
             </div>
