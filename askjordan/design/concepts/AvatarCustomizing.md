@@ -102,11 +102,3 @@ getEquipped (user: User) : returns (worn: WornSet)
 
 ```queries
 ```
-
-## Face
-
-The avatar on the map and on Your avatar is a companion wearing one top, one pair of glasses, one hat, and one prop. The companions are Human, Explorer Fox, Buddy Bot, and Wise Owl. Fox and owl clothing replaces that companion's body. Headphones follow the shape of the chosen head.
-
-A few pieces are wearable before any exploration is completed: the sports jersey, cozy sweater, sporty cap, explorer hat, cozy beanie, basketball, and fountain pen. Finishing an activity unlocks its piece: Sports Photography unlocks the camera, Filmmaking the clapperboard, Creative Writing the reading glasses, Robotics the visor goggles, and Music Production the headphones. Sports Commentary, Game Design, and Sports Analytics use the same cap, explorer hat, and jersey that are already wearable.
-
-One piece is worn in each slot. The companion and the equipped pieces are saved in the browser for that account. `equip` and `clear` still record one held item on HEAD or BODY. Deleting the account removes the stored holdings and the worn slots.
