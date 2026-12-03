@@ -1,7 +1,6 @@
-
 # Ask Jordan
 
-### Interactive Interest Exploration for Middle School Students
+### tl;dr : Interactive Interest Exploration for Middle School Students
 
 Ask Jordan is an AI-powered interactive storytelling application designed to help middle school students (ages 11–14) discover and explore new interests.
 
@@ -9,17 +8,59 @@ Many students limit themselves to activities they already know or those popular 
 
 Our goal is not to assess students' abilities or recommend a single career path. Instead, we want to help them discover what they genuinely enjoy.
 
-## F5: Beta
+## F5: Beta Checkpoint
 
-The beta is at https://ask-jordan.mit-sdg.dev/. Sign-in is the username and password. The email from registration is only used to send a reset link.
+**Status:** Beta
 
-Get suggestions returns at most three activities. It skips anything already started, dismissed, or marked not interested, then ranks what is left from saved interests and from activities connected to those. Dismissing a suggestion does not change the saved interests. Opening one starts its story. If every catalog activity has been started or dismissed, the list is empty.
+### Deployed Application
 
-A reflection unlocks the next chapter. It does not finish the exploration. The student can mark the exploration complete once three chapters have each been reflected, and that completion grants the activity.
+**Public URL:** https://ask-jordan.mit-sdg.dev/
 
-The map reads saved interests, stories in progress, and completed explorations. It does not keep its own copy. Back returns to the page that opened the story, including the profile tab. The face in the center is the avatar: one companion, and one top, one pair of glasses, one hat, and one prop. A jersey, sweater, cap, explorer hat, beanie, basketball, and pen are wearable immediately. The camera, clapperboard, reading glasses, visor goggles, and headphones unlock when that activity is completed. `equip` still stores one held item on the head or the body.
+Register a new account, then sign in with your username and password. The email address collected during registration is used only for password recovery.
 
-The Loom link under F4 is the alpha recording.
+### Screen Recording
+
+**Beta demo:** [Ask Jordan beta demo](https://www.loom.com/share/f8664dd83e604b94a32853b7d3aee163).
+
+### Beta Features
+
+The beta builds on the alpha's interactive stories, educational content, decisions, challenges, and private reflections with:
+
+- **Accounts and password recovery:** Username-and-password sign-in, persistent profiles, and email reset links.
+- **Personalized suggestions:** Get up to three activities ranked by saved interests and connections to related activities. Suggestions exclude activities already started, dismissed, or marked not interested. Dismissing a suggestion leaves saved interests unchanged; opening one starts its story. The list can be empty when no eligible activities remain.
+- **Progressive exploration:** Saving a reflection unlocks the next chapter. After reflecting on three chapters, students can explicitly mark the exploration complete.
+- **Exploration map:** View saved interests, stories in progress, and completed explorations directly from saved records.
+- **Avatar customization and rewards:** Open the avatar from the face in the map's center. Customize a companion with a top, glasses, a hat, and a prop, with activity rewards unlocked through exploration completion.
+- **Saved progress and navigation:** Reopen stories and reflections, and return to the page that opened a story, including the profile tab.
+
+Saving a reflection and completing an exploration are separate actions. Completion grants the activity as an avatar item.
+
+### Beta User Journey
+
+1. Register or sign in with a username and password.
+2. Create or update a profile describing interests and experiences.
+3. Browse activities, save interests, or ask Jordan for suggestions.
+4. Choose an activity to start or reopen its story.
+5. Read the introduction and educational content, then answer both chapter decisions.
+6. Try the practical challenge and save a reflection with text and/or photographs.
+7. Continue exploring, saving a reflection for each chapter.
+8. After reflecting on three chapters, mark the exploration complete to earn its activity reward.
+9. Review progress on the exploration map and customize the avatar.
+
+### Beta Design and Documentation
+
+- [Application Source Code](askjordan/)
+- [Updated Concept Design](writings/F4-updated-concept-design.md)
+- [Concept Specifications](askjordan/design/concepts/)
+- [Composition Specifications](askjordan/design/compositions/)
+- [Development Plan, including F5 Progress](writings/F4-updated-development-plan.md)
+- [Application Setup and Technical Documentation](askjordan/README.md)
+
+### Beta Tests
+
+The [automated test suite](askjordan/tests/) includes concept tests and HTTP integration tests. The complete journey test covers registration, profile setup, saving an interest, three chapters with decisions and reflections, exploration completion, and persistence after restart.
+
+See [Testing](#testing) below for validation commands and the focused completion and journey tests. Follow the [local setup instructions](askjordan/README.md#run-locally) first; database-backed tests require MongoDB to be running and `MONGODB_URL` to be set.
 
 ## F4: Alpha Checkpoint
 
