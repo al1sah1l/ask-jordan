@@ -20,7 +20,7 @@ Register a new account, then sign in with your username and password. The email 
 
 ### Screen Recording
 
-**Beta demo:** [Ask Jordan beta demo](https://www.loom.com/share/f8664dd83e604b94a32853b7d3aee163).
+**Beta demo:** [Ask Jordan beta demo](https://www.loom.com/share/0e756a9f0d4b4cc3b14530f4b283a38f).
 
 ### Beta Features
 
