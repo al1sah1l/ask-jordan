@@ -146,6 +146,10 @@ describe("OpenAIStoryGenerator", () => {
     expect(requestBody?.model).toBe("gpt-4.1-mini");
     expect(requestBody?.store).toBe(false);
     expect(requestBody?.max_output_tokens).toBe(800);
+    const instructions = requestBody?.instructions as string;
+    expect(instructions).toContain("\\n\\n in JSON strings");
+    expect(instructions).toContain("\\n in JSON strings");
+    expect(instructions).not.toContain("\\\\n");
     expect(requestBody?.text).toMatchObject({
       format: {
         type: "json_schema",

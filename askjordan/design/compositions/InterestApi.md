@@ -30,7 +30,7 @@ through the [preferences for a user](former:InterestApi.InterestBrowsing.Prefere
 
 An authenticated student can retrieve pending activity suggestions,
 generate a fresh set, and dismiss suggestions they do not want to explore.
-Generation uses the authenticated student's saved preferences, the catalog,
+Generation reads the authenticated student's latest saved profile description from Account (empty when no profile exists) and uses it alongside their saved preferences, the catalog,
 and their started stories; the browser cannot supply or override those inputs.
 Dismissed activities are retained across restarts and excluded from later
 suggestion sets.

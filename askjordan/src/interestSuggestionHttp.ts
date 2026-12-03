@@ -5,6 +5,7 @@ import {
 } from "./assembly.ts";
 import { NoActivitiesAvailable, SuggestionNotFound } from "./concepts/InterestGeneration.ts";
 import { SessioningConcept, UnknownSession } from "./concepts/Sessioning.ts";
+import { AccountConcept, NoProfile } from "./concepts/Account.ts";
 import { ApplicationPersistence } from "./persistence.ts";
 
 type Application = ReturnType<typeof assembleApplication>;
@@ -52,6 +53,7 @@ export function createInterestSuggestionHttpHandler(
   persistence = new ApplicationPersistence(database),
 ) {
   const sessioning = new SessioningConcept(database);
+  const accounts = new AccountConcept(database);
 
   async function saveState(): Promise<boolean> {
     try {
@@ -126,8 +128,15 @@ export function createInterestSuggestionHttpHandler(
       }
 
       try {
+        let profileAbout = "";
+        try {
+          profileAbout = (await accounts.getProfile({ user })).about;
+        } catch (error) {
+          if (!(error instanceof NoProfile)) throw error;
+        }
         await suggestions.generateSuggestions({
           user,
+          profileAbout,
           preferences: interests._preferences({ user }),
           activities: interests._activities({}),
           connections: interests._connections({}),

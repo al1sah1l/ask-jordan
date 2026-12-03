@@ -92,6 +92,35 @@ function inputFor(user = "george") {
 }
 
 describe("InterestGeneration", () => {
+  test("sports and dogs ranks sports activities above unrelated robotics when AI is unavailable", async () => {
+    const concept = createConcept({ async recommendActivities() { throw new Error("offline"); } });
+    await concept.generateSuggestions({
+      ...inputFor(),
+      profileAbout: "I like sports and dogs",
+      preferences: [],
+      activities: [
+        { activity: "robotics", name: "Robotics", description: "Build moving machines" },
+        { activity: "sports-photo", name: "Sports Photography", description: "Capture athletes" },
+        { activity: "sports-commentary", name: "Sports Commentary", description: "Narrate sports events" },
+        { activity: "sports-analytics", name: "Sports Analytics", description: "Understand teams using data" },
+      ],
+    });
+    expect(concept._getSuggestions({ user: "george" }).map(item => item.activity))
+      .toEqual(["sports-analytics", "sports-commentary", "sports-photo"]);
+  });
+
+  test("offline suggestions stay empty when the profile has no catalog match", async () => {
+    const concept = createConcept({ async recommendActivities() { throw new Error("offline"); } });
+    await concept.generateSuggestions({ ...inputFor(), profileAbout: "I like dogs", preferences: [] });
+    expect(concept._getSuggestions({ user: "george" })).toEqual([]);
+  });
+
+  test("keeps a short AI result without padding it with unrelated activities", async () => {
+    const concept = createConcept({ async recommendActivities() { return ["songwriting"]; } });
+    await concept.generateSuggestions({ ...inputFor(), profileAbout: "I like writing songs" });
+    expect(concept._getSuggestions({ user: "george" }).map(item => item.activity)).toEqual(["songwriting"]);
+  });
+
   test("generates suggestions using the AI generator", async () => {
     const mock = new MockInterestGenerator();
     const concept = createConcept(mock);

@@ -66,6 +66,7 @@ Defined in [AvatarCustomizing](../design/concepts/AvatarCustomizing.md), line 1.
 - `clear(user: User, slot: Slot) : returns (user: User, slot: Slot)`
   - Refuses `INVALID_SLOT`: An item can be worn only on the head or the body.
   - Refuses `NOT_WEARING`: Nothing is worn in that slot.
+- `listHoldings(user: User) : returns (holdings: HoldingSet)`
 - `getEquipped(user: User) : returns (worn: WornSet)`
   - Refuses `NO_HOLDINGS`: Nothing has been granted, so there is nothing to wear.
 
@@ -137,7 +138,7 @@ Defined in [InterestGeneration](../design/concepts/InterestGeneration.md), line 
 
 #### Actions
 
-- `generateSuggestions(user: User, preferences: PreferenceCatalog, activities: ActivityCatalog, connections: ConnectionCatalog, startedActivities: ActivityIds) : returns (suggestions: SuggestionIds)`
+- `generateSuggestions(user: User, preferences: PreferenceCatalog, activities: ActivityCatalog, connections: ConnectionCatalog, startedActivities: ActivityIds, profileAbout?: String) : returns (suggestions: SuggestionIds)`
   - Refuses `NO_ACTIVITIES_AVAILABLE`: No activities are available for suggestions.
 - `dismissSuggestion(user: User, suggestion: Suggestion) : returns (suggestion: Suggestion)`
   - Refuses `SUGGESTION_NOT_FOUND`: No pending suggestion exists for this user.
@@ -248,7 +249,7 @@ Defined in [StoryGeneration](../design/concepts/StoryGeneration.md), line 2.
 
 ## Computations
 
-- `reflectionLimits() : ReflectionLimits` — [Interest API](../design/compositions/InterestApi.md), line 152.
+- `reflectionLimits() : ReflectionLimits` — [Interest API](../design/compositions/InterestApi.md), line 163.
 
 ## Formers
 
@@ -286,7 +287,7 @@ Former "catalog topics" — inputs (); bindings (topic, name, description); prom
 ### explorations for a user
 
 Authored path: `InterestApi.StoryExploring.ExplorationHistory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 79.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 90.
 
 ```former
 Former "explorations for a user" — inputs (user); bindings (exploration, story, status); promises exactly one record — forms:
@@ -465,8 +466,8 @@ then
 ### InterestApi.ActivityReflecting.GetReflection
 
 Authored path: `InterestApi.ActivityReflecting.GetReflection`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 127.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 157.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 138.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 168.
 
 ```reaction
 when RequestBoundary.request (path: "/stories/reflection/get", requestId, session, story)
@@ -477,8 +478,8 @@ then
 ### InterestApi.ActivityReflecting.GetReflection#2
 
 Authored path: `InterestApi.ActivityReflecting.GetReflection`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 127.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 157.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 138.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 168.
 
 ```reaction
 when Sessioning.current (session, user), asked by InterestApi.ActivityReflecting.GetReflection
@@ -491,8 +492,8 @@ then
 ### InterestApi.ActivityReflecting.GetReflection#3
 
 Authored path: `InterestApi.ActivityReflecting.GetReflection`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 127.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 157.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 138.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 168.
 
 ```reaction
 when StoryGeneration.getActivityChapter (story, user, chapter), asked by InterestApi.ActivityReflecting.GetReflection#2
@@ -503,8 +504,8 @@ then
 ### InterestApi.ActivityReflecting.GetReflection#4
 
 Authored path: `InterestApi.ActivityReflecting.GetReflection`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 127.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 157.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 138.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 168.
 
 ```reaction
 when Reflecting.get (chapter, story, user, entry), asked by InterestApi.ActivityReflecting.GetReflection#3
@@ -519,8 +520,8 @@ then
 ### InterestApi.ActivityReflecting.SaveReflection
 
 Authored path: `InterestApi.ActivityReflecting.SaveReflection`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 128.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 158.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 139.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 169.
 
 ```reaction
 when RequestBoundary.request (images, path: "/stories/reflection/save", requestId, session, story, text)
@@ -531,8 +532,8 @@ then
 ### InterestApi.ActivityReflecting.SaveReflection#2
 
 Authored path: `InterestApi.ActivityReflecting.SaveReflection`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 128.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 158.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 139.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 169.
 
 ```reaction
 when Sessioning.current (session, user), asked by InterestApi.ActivityReflecting.SaveReflection
@@ -545,8 +546,8 @@ then
 ### InterestApi.ActivityReflecting.SaveReflection#3
 
 Authored path: `InterestApi.ActivityReflecting.SaveReflection`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 128.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 158.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 139.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 169.
 
 ```reaction
 when StoryGeneration.getActivityChapter (story, user, chapter), asked by InterestApi.ActivityReflecting.SaveReflection#2
@@ -559,8 +560,8 @@ then
 ### InterestApi.ActivityReflecting.SaveReflection#4
 
 Authored path: `InterestApi.ActivityReflecting.SaveReflection`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 128.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 158.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 139.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 169.
 
 ```reaction
 when Reflecting.save (chapter, images, story, text, user, page), asked by InterestApi.ActivityReflecting.SaveReflection#3
@@ -571,8 +572,8 @@ then
 ### InterestApi.ActivityReflecting.SaveReflection#5
 
 Authored path: `InterestApi.ActivityReflecting.SaveReflection`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 128.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 158.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 139.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 169.
 
 ```reaction
 when Reflecting.get (chapter, story, user, entry), asked by InterestApi.ActivityReflecting.SaveReflection#4
@@ -588,7 +589,7 @@ then
 
 Authored path: `InterestApi.InterestBrowsing.GetActivities`.
 - Covered by [Interest API](../design/compositions/InterestApi.md), line 20.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 33.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 40.
 
 ```reaction
 when RequestBoundary.request (path: "/interests/activities", requestId, session)
@@ -600,7 +601,7 @@ then
 
 Authored path: `InterestApi.InterestBrowsing.GetActivities`.
 - Covered by [Interest API](../design/compositions/InterestApi.md), line 20.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 33.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 40.
 
 ```reaction
 when Sessioning.current (session, user), asked by InterestApi.InterestBrowsing.GetActivities
@@ -614,7 +615,7 @@ then
 
 Authored path: `InterestApi.InterestBrowsing.GetPreferences`.
 - Covered by [Interest API](../design/compositions/InterestApi.md), line 28.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 35.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 42.
 
 ```reaction
 when RequestBoundary.request (path: "/interests/preferences", requestId, session)
@@ -626,7 +627,7 @@ then
 
 Authored path: `InterestApi.InterestBrowsing.GetPreferences`.
 - Covered by [Interest API](../design/compositions/InterestApi.md), line 28.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 35.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 42.
 
 ```reaction
 when Sessioning.current (session, user), asked by InterestApi.InterestBrowsing.GetPreferences
@@ -640,7 +641,7 @@ then
 
 Authored path: `InterestApi.InterestBrowsing.GetTopics`.
 - Covered by [Interest API](../design/compositions/InterestApi.md), line 16.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 32.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 39.
 
 ```reaction
 when RequestBoundary.request (path: "/interests/topics", requestId, session)
@@ -652,7 +653,7 @@ then
 
 Authored path: `InterestApi.InterestBrowsing.GetTopics`.
 - Covered by [Interest API](../design/compositions/InterestApi.md), line 16.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 32.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 39.
 
 ```reaction
 when Sessioning.current (session, user), asked by InterestApi.InterestBrowsing.GetTopics
@@ -666,7 +667,7 @@ then
 
 Authored path: `InterestApi.InterestBrowsing.SetPreference`.
 - Covered by [Interest API](../design/compositions/InterestApi.md), line 24.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 34.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 41.
 
 ```reaction
 when RequestBoundary.request (path: "/interests/preference", requestId, session, status, subject)
@@ -678,7 +679,7 @@ then
 
 Authored path: `InterestApi.InterestBrowsing.SetPreference`.
 - Covered by [Interest API](../design/compositions/InterestApi.md), line 24.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 34.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 41.
 
 ```reaction
 when Sessioning.current (session, user), asked by InterestApi.InterestBrowsing.SetPreference
@@ -692,7 +693,7 @@ then
 
 Authored path: `InterestApi.InterestBrowsing.SetPreference`.
 - Covered by [Interest API](../design/compositions/InterestApi.md), line 24.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 34.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 41.
 
 ```reaction
 when InterestCollection.setPreference (status, subject, user, preference), asked by InterestApi.InterestBrowsing.SetPreference#2
@@ -705,8 +706,8 @@ then
 ### InterestApi.StoryExploring.ContinueStory
 
 Authored path: `InterestApi.StoryExploring.ContinueStory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 66.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 121.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 77.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 132.
 
 ```reaction
 when RequestBoundary.request (answer, expectedChapter, path: "/stories/continue", requestId, session, story)
@@ -717,8 +718,8 @@ then
 ### InterestApi.StoryExploring.ContinueStory#2
 
 Authored path: `InterestApi.StoryExploring.ContinueStory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 66.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 121.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 77.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 132.
 
 ```reaction
 when Sessioning.current (session, user), asked by InterestApi.StoryExploring.ContinueStory
@@ -731,8 +732,8 @@ then
 ### InterestApi.StoryExploring.ContinueStory#3
 
 Authored path: `InterestApi.StoryExploring.ContinueStory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 66.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 121.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 77.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 132.
 
 ```reaction
 when StoryGeneration.continueStory (answer, expectedChapter, story, user, chapter), asked by InterestApi.StoryExploring.ContinueStory#2
@@ -745,8 +746,8 @@ then
 ### InterestApi.StoryExploring.GetExplorationHistory
 
 Authored path: `InterestApi.StoryExploring.GetExplorationHistory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 78.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 122.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 89.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 133.
 
 ```reaction
 when RequestBoundary.request (path: "/explorations/history", requestId, session)
@@ -757,8 +758,8 @@ then
 ### InterestApi.StoryExploring.GetExplorationHistory#2
 
 Authored path: `InterestApi.StoryExploring.GetExplorationHistory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 78.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 122.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 89.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 133.
 
 ```reaction
 when Sessioning.current (session, user), asked by InterestApi.StoryExploring.GetExplorationHistory
@@ -771,8 +772,8 @@ then
 ### InterestApi.StoryExploring.GetStories
 
 Authored path: `InterestApi.StoryExploring.GetStories`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 58.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 120.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 69.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 131.
 
 ```reaction
 when RequestBoundary.request (path: "/stories/list", requestId, session)
@@ -783,8 +784,8 @@ then
 ### InterestApi.StoryExploring.GetStories#2
 
 Authored path: `InterestApi.StoryExploring.GetStories`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 58.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 120.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 69.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 131.
 
 ```reaction
 when Sessioning.current (session, user), asked by InterestApi.StoryExploring.GetStories
@@ -795,8 +796,8 @@ then
 ### InterestApi.StoryExploring.GetStories#3
 
 Authored path: `InterestApi.StoryExploring.GetStories`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 58.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 120.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 69.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 131.
 
 ```reaction
 when StoryGeneration.getStories (user, stories), asked by InterestApi.StoryExploring.GetStories#2
@@ -809,8 +810,8 @@ then
 ### InterestApi.StoryExploring.GetStory
 
 Authored path: `InterestApi.StoryExploring.GetStory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 54.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 119.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 65.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 130.
 
 ```reaction
 when RequestBoundary.request (path: "/stories/get", requestId, session, story)
@@ -821,8 +822,8 @@ then
 ### InterestApi.StoryExploring.GetStory#2
 
 Authored path: `InterestApi.StoryExploring.GetStory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 54.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 119.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 65.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 130.
 
 ```reaction
 when Sessioning.current (session, user), asked by InterestApi.StoryExploring.GetStory
@@ -835,8 +836,8 @@ then
 ### InterestApi.StoryExploring.GetStory#3
 
 Authored path: `InterestApi.StoryExploring.GetStory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 54.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 119.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 65.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 130.
 
 ```reaction
 when StoryGeneration.getStory (story, user, chapters), asked by InterestApi.StoryExploring.GetStory#2
@@ -849,8 +850,8 @@ then
 ### InterestApi.StoryExploring.StartStory
 
 Authored path: `InterestApi.StoryExploring.StartStory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 41.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 118.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 52.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 129.
 
 ```reaction
 when RequestBoundary.request (activity, path: "/stories/start", requestId, session)
@@ -861,8 +862,8 @@ then
 ### InterestApi.StoryExploring.StartStory#2
 
 Authored path: `InterestApi.StoryExploring.StartStory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 41.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 118.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 52.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 129.
 
 ```reaction
 when Sessioning.current (session, user), asked by InterestApi.StoryExploring.StartStory
@@ -873,8 +874,8 @@ then
 ### InterestApi.StoryExploring.StartStory#3
 
 Authored path: `InterestApi.StoryExploring.StartStory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 41.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 118.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 52.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 129.
 
 ```reaction
 when Account.getProfile (user, about), asked by InterestApi.StoryExploring.StartStory#2
@@ -887,8 +888,8 @@ then
 ### InterestApi.StoryExploring.StartStory#4
 
 Authored path: `InterestApi.StoryExploring.StartStory`.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 41.
-- Covered by [Interest API](../design/compositions/InterestApi.md), line 118.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 52.
+- Covered by [Interest API](../design/compositions/InterestApi.md), line 129.
 
 ```reaction
 when StoryGeneration.generateStory (activity, context: about, user, chapter, story), asked by InterestApi.StoryExploring.StartStory#3

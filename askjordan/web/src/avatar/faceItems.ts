@@ -93,37 +93,6 @@ const clapper = `
   </g>
 `;
 
-const sweater = `
-  <path d="M 32 198 C 34 156, 66 142, 100 142 C 134 142, 166 156, 168 198 Z" fill="#059669"/>
-  <path d="M 78 144 L 100 164 L 122 144" fill="none" stroke="#d1fae5" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-`;
-
-const beanie = `
-  <g>
-    <circle cx="100" cy="18" r="11" fill="#fbbf24"/>
-    <path d="M 55 64 C 55 24, 145 24, 145 64 Z" fill="#10b981"/>
-    <rect x="52" y="54" width="96" height="16" rx="8" fill="#059669"/>
-    <line x1="66" y1="62" x2="134" y2="62" stroke="#6ee7b7" stroke-width="2.5" stroke-dasharray="6 6" stroke-linecap="round"/>
-  </g>
-`;
-
-const basketball = `
-  <g transform="translate(146, 150)">
-    <circle cx="18" cy="18" r="18" fill="#f97316" stroke="#162b40" stroke-width="2.5"/>
-    <path d="M18 0 V36 M0 18 H36" fill="none" stroke="#162b40" stroke-width="2"/>
-    <path d="M4 6 Q18 18 4 30 M32 6 Q18 18 32 30" fill="none" stroke="#162b40" stroke-width="2"/>
-  </g>
-`;
-
-const pen = `
-  <g transform="translate(152, 142) rotate(28 6 22)">
-    <rect width="10" height="32" rx="2" fill="#1d4ed8"/>
-    <rect y="32" width="10" height="6" fill="#fbbf24"/>
-    <polygon points="0,38 10,38 5,50" fill="#162b40"/>
-    <rect y="6" width="10" height="3" fill="#93c5fd"/>
-  </g>
-`;
-
 export const DEFAULT_SHIRT = `
   <path d="M 32 198 C 34 156, 66 142, 100 142 C 134 142, 166 156, 168 198 Z" fill="url(#shirtGrad)"/>
   <path d="M 78 144 L 100 164 L 122 144" fill="none" stroke="#93c5fd" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -138,21 +107,7 @@ export const FACE_ITEMS: Record<string, FaceItem> = {
   Robotics: { id: "goggles", name: "Visor goggles", slot: "eyewear", svg: goggles },
   "Music Production": { id: "headphones", name: "Headphones", slot: "hat", svg: headphones },
   "Sports Analytics": { id: "jersey", name: "Sports jersey", slot: "shirt", svg: shirt },
-  "starter-sweater": { id: "sweater", name: "Cozy sweater", slot: "shirt", svg: sweater },
-  "starter-beanie": { id: "beanie", name: "Cozy beanie", slot: "hat", svg: beanie },
-  "starter-ball": { id: "basketball", name: "Basketball", slot: "prop", svg: basketball },
-  "starter-pen": { id: "pen", name: "Fountain pen", slot: "prop", svg: pen },
 };
-
-export const STARTER_ITEM_KEYS = [
-  "Sports Analytics",
-  "starter-sweater",
-  "Sports Commentary",
-  "Game Design",
-  "starter-beanie",
-  "starter-ball",
-  "starter-pen",
-];
 
 export function mascotWearsTops(mascot: MascotId) {
   return mascot === "human" || mascot === "robot" || mascot === "fox" || mascot === "owl";
@@ -226,6 +181,8 @@ export const MASCOT_BASES: Record<MascotId, MascotBase> = {
       <circle cx="52" cy="96" r="11" fill="#f5b889" />
       <circle cx="148" cy="96" r="11" fill="#f5b889" />
       <rect x="56" y="42" width="88" height="98" rx="44" fill="url(#skinGrad)" />
+      <path d="M56 88 V68 C56 48 72 40 96 42 C108 38 126 42 137 54 C144 63 146 75 144 88 L135 78 L132 59 C120 65 108 61 98 53 C89 65 76 69 65 65 L65 79 Z" fill="#51372d" />
+      <path d="M72 55 C80 47 91 45 101 48" fill="none" stroke="#735044" stroke-width="4" stroke-linecap="round" />
       <ellipse cx="73" cy="107" rx="8" ry="5" fill="#fb7185" opacity="0.45" />
       <ellipse cx="127" cy="107" rx="8" ry="5" fill="#fb7185" opacity="0.45" />
       <path d="M 72 78 Q 82 72 90 77" fill="none" stroke="#162b40" stroke-width="4" stroke-linecap="round" />

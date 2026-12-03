@@ -34,6 +34,20 @@ export type InterestGenerationState = {
   suggestions: SuggestionRow[];
 };
 
+// Conservative word matching for the offline ranking. The model handles broader
+// semantic connections; fallback never needs to invent one to fill the list.
+const PROFILE_FILLER = new Set([
+  "a", "an", "and", "are", "about", "also", "am", "be", "but", "enjoy", "for",
+  "have", "i", "in", "interest", "interested", "is", "it", "like", "love", "me",
+  "my", "of", "really", "the", "to", "with",
+]);
+
+function interestWords(text: string): Set<string> {
+  return new Set((text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+    .filter(word => !PROFILE_FILLER.has(word))
+    .map(word => word.length > 3 ? word.replace(/s$/, "") : word));
+}
+
 export class InterestGenerationConcept {
   private readonly suggestions = new Map<string, SuggestionRow>();
 
@@ -75,12 +89,14 @@ export class InterestGenerationConcept {
 
   async generateSuggestions({
     user,
+    profileAbout = "",
     preferences,
     activities,
     connections,
     startedActivities,
   }: {
     user: string;
+    profileAbout?: string;
     preferences: PreferenceRow[];
     activities: ActivityRow[];
     connections: ConnectionRow[];
@@ -138,6 +154,7 @@ export class InterestGenerationConcept {
       related.get(connection.second)!.add(connection.first);
     }
 
+    const profileWords = interestWords(profileAbout);
     const candidates: InterestCandidate[] = activities
       .filter(
         (activity) =>
@@ -147,6 +164,12 @@ export class InterestGenerationConcept {
       )
       .map((activity) => {
         let relevanceScore = 0;
+        const nameWords = interestWords(activity.name);
+        const descriptionWords = interestWords(activity.description);
+        for (const word of profileWords) {
+          if (nameWords.has(word)) relevanceScore += 4;
+          else if (descriptionWords.has(word)) relevanceScore += 1;
+        }
 
         for (const preference of positivePreferences) {
           const weight =
@@ -180,6 +203,7 @@ export class InterestGenerationConcept {
     const limit = Math.min(3, candidates.length);
 
     const input: InterestGenerationInput = {
+      profileAbout,
       preferences: userPreferences.map((item) => ({
         subject: item.subject,
         status: item.status,
@@ -206,7 +230,7 @@ export class InterestGenerationConcept {
         );
 
         if (
-          selectedIds.length !== limit ||
+          selectedIds.length > limit ||
           new Set(selectedIds).size !== selectedIds.length ||
           !selectedIds.every((id) => allowed.has(id))
         ) {
@@ -215,6 +239,7 @@ export class InterestGenerationConcept {
       } catch {
         // Deterministic ranking when OpenAI is unavailable.
         selectedIds = candidates
+          .filter(item => !profileAbout.trim() || item.relevanceScore > 0)
           .slice(0, limit)
           .map((item) => item.activity);
       }

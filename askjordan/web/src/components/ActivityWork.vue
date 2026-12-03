@@ -163,7 +163,7 @@ watch(() => props.storyId, () => {
 
 <template>
   <section class="activity-work" aria-labelledby="work-heading" :aria-busy="busy">
-    <h2 id="work-heading">Your work</h2>
+    <h2 id="work-heading">Your reflection</h2>
     <p v-if="busy && !ready" role="status">Loading…</p>
     <MotionReveal :show="Boolean(error)">
     <div class="notification error" role="alert">
@@ -173,8 +173,8 @@ watch(() => props.storyId, () => {
     </MotionReveal>
     <MotionReveal :show="ready">
     <form @submit.prevent="save">
-      <label for="work-reflection">Your reflection</label>
-      <textarea id="work-reflection" v-model="text" rows="4" :maxlength="limits.maxTextCharacters" :disabled="busy" placeholder="What did you try? What did you notice, and why?" @input="markEdited"></textarea>
+      <label for="work-reflection" class="sr-only">Reflection</label>
+      <textarea id="work-reflection" v-model="text" rows="4" :maxlength="limits.maxTextCharacters" :disabled="busy" placeholder="What did you try? What did you notice?" @input="markEdited" @keydown.meta.enter.prevent="save" @keydown.ctrl.enter.prevent="save"></textarea>
 
       <div class="work-photo-heading">
         <label for="work-photos">Photos (optional)</label>

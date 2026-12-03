@@ -30,7 +30,7 @@ Refreshing the page reopens the story at its URL after the app verifies that it 
 
 ## Suggestions
 
-**Get suggestions** returns at most three activities. It skips anything you have already started, dismissed, or marked not interested, then ranks what is left from your saved interests and from activities connected to those. Dismissing a suggestion does not change your saved interests. Opening one starts its story, and if every activity has been started or dismissed, the list is empty.
+**Get suggestions** returns at most three activities using your latest saved **About you** description and saved interests. Direct matches come first, followed by activities with a clear connection to what you enjoy. It can return fewer results instead of adding unrelated activities for variety. It skips anything you have already started, dismissed, or marked not interested. If model generation is unavailable, a profile with no matching catalog activities produces no suggestions. Dismissing a suggestion does not change your saved interests. Opening one starts its story, and if every activity has been started or dismissed, the list is empty.
 
 ## Completing an exploration
 
@@ -42,7 +42,7 @@ The map shows saved interests, stories in progress, and completed explorations. 
 
 ## Avatar
 
-The face is one companion plus one top, one pair of glasses, one hat, and one prop. A jersey, sweater, cap, explorer hat, beanie, basketball, and pen are wearable immediately. The camera, clapperboard, reading glasses, visor goggles, and headphones unlock when that activity is completed. The equipped face is saved in the browser for that account. `equip` still stores one held item on the head or the body.
+The face is one companion plus one top, one pair of glasses, one hat, and one prop. New accounts start with a plain avatar and no unlocked accessories. The jersey, cap, explorer hat, camera, clapperboard, reading glasses, visor goggles, and headphones unlock only when their corresponding activity is completed. The human avatar has basic hair. Companion and outfit changes are previewed in the avatar editor and saved in the browser for that account only when **Save avatar** is selected; leaving the editor discards unsaved changes. `equip` still stores one held item on the head or the body.
 
 ## Saving reflections and photos
 

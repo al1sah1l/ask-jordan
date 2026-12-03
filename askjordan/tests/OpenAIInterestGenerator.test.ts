@@ -9,6 +9,7 @@ import type {
 
 function input(): InterestGenerationInput {
   return {
+    profileAbout: "I enjoy music and writing songs.",
     preferences: [
       { subject: "music", status: "interested" },
     ],
@@ -123,15 +124,27 @@ describe("OpenAIInterestGenerator", () => {
     ).rejects.toThrow("duplicate or unknown");
   });
 
-  test("rejects incomplete recommendation lists", async () => {
+  test("accepts fewer relevant recommendations instead of requiring filler", async () => {
     const generator = new OpenAIInterestGenerator({
       apiKey: "test-key",
       fetchFn: mockFetch(["songwriting"]),
     });
 
-    await expect(
-      generator.recommendActivities(input()),
-    ).rejects.toThrow("Invalid activityIds array");
+    expect(await generator.recommendActivities(input())).toEqual(["songwriting"]);
+  });
+
+  test("accepts no recommendations when nothing is relevant", async () => {
+    const generator = new OpenAIInterestGenerator({ apiKey: "test-key", fetchFn: mockFetch([]) });
+    expect(await generator.recommendActivities(input())).toEqual([]);
+  });
+
+  test("rejects more recommendations than requested", async () => {
+    const generator = new OpenAIInterestGenerator({
+      apiKey: "test-key",
+      fetchFn: mockFetch(["songwriting", "photography", "film"]),
+    });
+    await expect(generator.recommendActivities({ ...input(), limit: 2 }))
+      .rejects.toThrow("Invalid activityIds array");
   });
 
   test("sends structured-output configuration", async () => {
@@ -166,6 +179,10 @@ describe("OpenAIInterestGenerator", () => {
     );
     expect(requestBody?.model).toBe("gpt-4.1-mini");
     expect(requestBody?.store).toBe(false);
+    expect(JSON.parse(requestBody?.input as string)).toMatchObject({
+      profileAbout: "I enjoy music and writing songs.",
+      maximumCount: 3,
+    });
 
     expect(requestBody?.text).toMatchObject({
       format: {

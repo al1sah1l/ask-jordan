@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 export type IconName = "arrow-right" | "arrow-left" | "check" | "plus" | "search" | "sparkles" |
-  "star" | "sign-out" | "chevron-down" | "camera" | "film" | "pen" | "music" | "robot" | "game" | "ball" | "close";
+  "star" | "sign-out" | "chevron-down" | "camera" | "film" | "pen" | "music" | "robot" | "game" | "ball" | "close" | "refresh";
 const props = withDefaults(defineProps<{ name: IconName; size?: number }>(), { size: 20 });
 const paths: Record<IconName, string[]> = {
   "arrow-right": ["M5 12h14m-6-6 6 6-6 6"],
@@ -21,6 +21,7 @@ const paths: Record<IconName, string[]> = {
   game: ["M7 8h10a4 4 0 0 1 4 3l1 7a2 2 0 0 1-3 2l-4-3H9l-4 3a2 2 0 0 1-3-2l1-7a4 4 0 0 1 4-3Z", "M7 10v5m-2.5-2.5h5M16 12h.01M18 14h.01"],
   ball: ["M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z", "M3 12h18M12 3c-5 5-5 13 0 18M12 3c5 5 5 13 0 18"],
   close: ["m6 6 12 12M6 18 18 6"],
+  refresh: ["M20 10a8.1 8.1 0 0 0-14-5L3 8", "M3 3v5h5", "M4 14a8.1 8.1 0 0 0 14 5l3-3", "M21 21v-5h-5"],
 };
 const strokes = computed(() => paths[props.name]);
 </script>

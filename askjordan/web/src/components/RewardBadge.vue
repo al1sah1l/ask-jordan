@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { rewardForActivity, rewardViewBox } from "../avatar/faceItems";
 
 const props = defineProps<{
@@ -7,15 +7,15 @@ const props = defineProps<{
   unlocked: boolean;
 }>();
 
-const reward = rewardForActivity(props.activityName);
+const reward = computed(() => rewardForActivity(props.activityName));
 const thumb = ref<SVGSVGElement | null>(null);
 
 function paint() {
-  if (thumb.value && reward) thumb.value.innerHTML = reward.iconSvg;
+  if (thumb.value && reward.value) thumb.value.innerHTML = reward.value.iconSvg;
 }
 
 onMounted(paint);
-watch(() => props.activityName, paint);
+watch(() => [props.activityName, props.unlocked], paint, { flush: "post" });
 </script>
 
 <template>

@@ -54,17 +54,18 @@ Rule: Each user has at most one stored Suggestion per Activity.
 ## Actions
 
 ```actions
-generateSuggestions (user: User, preferences: PreferenceCatalog, activities: ActivityCatalog, connections: ConnectionCatalog, startedActivities: ActivityIds) : returns (suggestions: SuggestionIds)
+generateSuggestions (user: User, preferences: PreferenceCatalog, activities: ActivityCatalog, connections: ConnectionCatalog, startedActivities: ActivityIds, profileAbout?: String) : returns (suggestions: SuggestionIds)
   where the supplied activity catalog is empty
   then
     refuses NO_ACTIVITIES_AVAILABLE "No activities are available for suggestions."
   where the supplied activity catalog is not empty
   then
-    rank available activities using the supplied preferences and connections
+    rank available activities using the supplied saved profile description, preferences, and connections; an omitted profileAbout is empty
     exclude dismissed activities and activities already started
     replace the user's existing pending Suggestions
     retain the user's dismissed Suggestions
-    add up to three pending Suggestions for eligible activities
+    add up to three pending Suggestions for eligible activities, prioritizing direct matches and clear connections to expressed interests without requiring unrelated alternatives or padding short results
+    if model generation fails and a nonblank profile description was supplied, fallback uses only candidates with positive relevance from matching profile words, preferences, or connections; an unmatched profile can produce no suggestions
     returns suggestions
 
 dismissSuggestion (user: User, suggestion: Suggestion) : returns (suggestion: Suggestion)

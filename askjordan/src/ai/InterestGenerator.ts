@@ -12,6 +12,7 @@ export type InterestPreference = {
 };
 
 export type InterestGenerationInput = {
+  profileAbout?: string;
   preferences: InterestPreference[];
   candidates: InterestCandidate[];
   connections: {

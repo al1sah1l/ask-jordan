@@ -4,13 +4,13 @@ import { computed, onMounted, ref, watch } from "vue";
 import StoryReader from "./components/StoryReader.vue";
 import MotionReveal from "./components/MotionReveal.vue";
 import { freezeLeavingItem, restoreEnteringItem } from "./utils/motion";
-import { chapterProgress } from "./utils/storyProgress";
+import { chapterProgress, explorationPercent } from "./utils/storyProgress";
 import { savedStoryLocation, storyUrl } from "./utils/storyLocation";
 import AppIcon from "./components/AppIcon.vue";
 import AvatarRenderer from "./components/AvatarRenderer.vue";
 import ItemThumb from "./components/ItemThumb.vue";
 import RewardBadge from "./components/RewardBadge.vue";
-import { emptyEquipped, FACE_ITEMS, isMascotId, MASCOT_BASES, MASCOT_OPTIONS, mascotWearsTops, rewardViewBox, STARTER_ITEM_KEYS, type FaceSlot, type MascotId } from "./avatar/faceItems";
+import { emptyEquipped, FACE_ITEMS, isMascotId, MASCOT_BASES, MASCOT_OPTIONS, mascotWearsTops, rewardViewBox, type FaceSlot, type MascotId } from "./avatar/faceItems";
 
 import {
   api,
@@ -83,6 +83,7 @@ const activities = ref<Activity[]>([]);
 const preferences = ref<Preference[]>([]);
 const explorations = ref<Exploration[]>([]);
 const suggestions = ref<InterestSuggestion[]>([]);
+const refreshingSuggestions = ref(false);
 
 const search = ref("");
 const loading = ref(false);
@@ -96,6 +97,10 @@ const message = ref("");
 const equippedFace = ref(emptyEquipped());
 const bareEquipped = emptyEquipped();
 const selectedMascot = ref<MascotId>("human");
+const draftMascot = ref<MascotId>("human");
+const draftEquipped = ref(emptyEquipped());
+const avatarHasChanges = computed(() => draftMascot.value !== selectedMascot.value ||
+  (Object.keys(draftEquipped.value) as FaceSlot[]).some(slot => draftEquipped.value[slot] !== equippedFace.value[slot]));
 const avatarPulse = ref(false);
 const avatarReady = ref(false);
 let knownUnlocked = new Set<string>();
@@ -188,14 +193,22 @@ const mapDetail = computed(() => {
   if (!activity) return "";
   const reward = FACE_ITEMS[activity.name]?.name;
   const state = activity.status === "completed"
-    ? "You finished this."
+    ? "Completed."
     : activity.status === "started"
-      ? "This one is in progress."
-      : "You saved this.";
+      ? "In progress."
+      : "Saved.";
   if (!reward) return state;
   return activity.status === "completed"
-    ? `${state} You unlocked ${reward}.`
-    : `${state} Finishing it unlocks ${reward}.`;
+    ? `${state} ${reward} unlocked.`
+    : `${state} Complete to unlock ${reward}.`;
+});
+
+const mapProgress = computed(() => {
+  const activity = mapFocus.value;
+  if (!activity) return null;
+  if (activity.status === "completed") return { percent: 100, description: "Completed" };
+  if (activity.status === "saved") return { percent: 0, description: "Not started" };
+  return interestProgress.value[activity.activity] ?? null;
 });
 
 const suggestedActivities = computed(() =>
@@ -209,7 +222,6 @@ const suggestedActivities = computed(() =>
 );
 
 function isRewardUnlocked(name: string) {
-  if (STARTER_ITEM_KEYS.includes(name)) return true;
   return exploredActivities.value.some((activity) => activity.name === name && activity.status === "completed");
 }
 
@@ -283,13 +295,13 @@ function rememberStory(storyId: string | null) {
 async function loadInterestProgress(stories: StorySummary[]) {
   const revision = ++progressRevision;
   const user = account.value;
-  const results = await Promise.allSettled(stories.filter(story => savedSubjects.value.has(story.activity))
+  const results = await Promise.allSettled(stories
     .map(async story => {
       if (story.format === "progressive") {
         const data = await api.getProgressiveStory(story.story);
         const latest = data.chapters.at(-1);
         const progress = chapterProgress(latest?.stage);
-        return [story.activity, { percent: progress.percent, description: `Chapter ${latest?.position ?? 1}: ${progress.label}` }] as const;
+        return [story.activity, { percent: explorationPercent(data.chapters), description: `Chapter ${latest?.position ?? 1}: ${progress.label}` }] as const;
       }
       const { chapters } = await api.getStory(story.story);
       return [story.activity, { percent: Math.min(100, Math.round(chapters.length / 3 * 100)), description: `${chapters.length} of 3 chapters` }] as const;
@@ -354,7 +366,7 @@ async function saveProfile() {
     } else {
       screen.value = "activities";
     }
-    message.value = "Profile saved. New adventures will use these details.";
+    message.value = "Profile saved.";
   });
 }
 
@@ -407,14 +419,34 @@ function leaveReset() {
 
 async function enterAccount(nextAccount: string) {
   account.value = nextAccount;
+  profile.value = null;
+  profileName.value = "";
+  profileAbout.value = "";
+  activeProfileTab.value = "background";
+  trail.value = [];
   password.value = "";
   confirmPassword.value = "";
   authMode.value = "sign-in";
   clearResetLink();
   selectedStory.value = null;
+  selectedActivityName.value = "";
+  preferences.value = [];
+  suggestions.value = [];
   startedStories.value = {};
   explorations.value = [];
   interestProgress.value = {};
+  equippedFace.value = emptyEquipped();
+  selectedMascot.value = "human";
+  draftMascot.value = "human";
+  draftEquipped.value = emptyEquipped();
+  avatarPulse.value = false;
+  avatarReady.value = false;
+  knownUnlocked = new Set();
+  showDeleteAccount.value = false;
+  deletePassword.value = "";
+  deleteConfirmation.value = "";
+  deleteError.value = "";
+  search.value = "";
   progressRevision++;
   try {
     await loadProfileAndNavigate();
@@ -501,6 +533,8 @@ function clearAccountState() {
 
     equippedFace.value = emptyEquipped();
     selectedMascot.value = "human";
+    draftMascot.value = "human";
+    draftEquipped.value = emptyEquipped();
     avatarPulse.value = false;
     avatarReady.value = false;
     knownUnlocked = new Set();
@@ -561,13 +595,17 @@ async function saveInterest(activity: Activity) {
 }
 
 async function generateSuggestions() {
-  await run(async () => {
-    const result = await api.generateSuggestions();
-    suggestions.value = result.suggestions;
-    message.value = result.suggestions.length
-      ? "New ideas are ready to explore."
-      : "You've tried or skipped them all.";
-  });
+  if (loading.value) return;
+  refreshingSuggestions.value = true;
+  try {
+    await run(async () => {
+      const result = await api.generateSuggestions();
+      suggestions.value = result.suggestions;
+      message.value = result.suggestions.length ? "Suggestions updated." : "No matching suggestions.";
+    });
+  } finally {
+    refreshingSuggestions.value = false;
+  }
 }
 
 async function dismissSuggestion(suggestion: InterestSuggestion) {
@@ -693,13 +731,15 @@ const unlockedFaceItems = computed(() =>
   }),
 );
 
-const avatarLabel = computed(() => {
-  const companion = MASCOT_BASES[selectedMascot.value].name;
-  const worn = (Object.entries(equippedFace.value) as [FaceSlot, string | null][])
-    .flatMap(([slot, name]) => name && (slot !== "shirt" || mascotWearsTops(selectedMascot.value)) ? [`${FACE_ITEMS[name]?.name ?? name} on the ${slot}`] : []);
+function describeAvatar(mascot: MascotId, equipped: Record<FaceSlot, string | null>) {
+  const companion = MASCOT_BASES[mascot].name;
+  const worn = (Object.entries(equipped) as [FaceSlot, string | null][])
+    .flatMap(([slot, name]) => name && (slot !== "shirt" || mascotWearsTops(mascot)) ? [`${FACE_ITEMS[name]?.name ?? name} on the ${slot}`] : []);
   if (worn.length) return `${companion}, with ${worn.join(", ")}`;
-  return mascotWearsTops(selectedMascot.value) ? `${companion}, wearing the plain shirt` : companion;
-});
+  return mascotWearsTops(mascot) ? `${companion}, wearing the plain shirt` : companion;
+}
+const avatarLabel = computed(() => describeAvatar(selectedMascot.value, equippedFace.value));
+const draftAvatarLabel = computed(() => describeAvatar(draftMascot.value, draftEquipped.value));
 
 function faceStorageKey() {
   return account.value ? `ask-jordan-face:${account.value}` : "";
@@ -722,7 +762,7 @@ function loadFaceState() {
     const slots = parsed.equipped ?? parsed;
     for (const slot of Object.keys(equipped) as FaceSlot[]) {
       const name = slots[slot];
-      if (typeof name === "string" && FACE_ITEMS[name]?.slot === slot) equipped[slot] = name;
+      if (typeof name === "string" && FACE_ITEMS[name]?.slot === slot && isRewardUnlocked(name)) equipped[slot] = name;
     }
   } catch {
     return { equipped: emptyEquipped(), mascot: "human" as MascotId };
@@ -778,10 +818,10 @@ function syncAvatarUnlocks() {
 }
 
 const wardrobeSections: { slot: FaceSlot; title: string; empty: string }[] = [
-  { slot: "shirt", title: "Choose a top", empty: "Finish an exploration to unlock a top." },
-  { slot: "eyewear", title: "Choose glasses", empty: "Finish an exploration to unlock glasses." },
-  { slot: "hat", title: "Choose a hat", empty: "Finish an exploration to unlock a hat." },
-  { slot: "prop", title: "Choose a prop", empty: "Finish an exploration to unlock a prop." },
+  { slot: "shirt", title: "Tops", empty: "No tops unlocked." },
+  { slot: "eyewear", title: "Glasses", empty: "No glasses unlocked." },
+  { slot: "hat", title: "Hats", empty: "No hats unlocked." },
+  { slot: "prop", title: "Accessories", empty: "No accessories unlocked." },
 ];
 
 function itemsInSlot(slot: FaceSlot) {
@@ -806,40 +846,58 @@ function itemsInSlot(slot: FaceSlot) {
 function isWorn(activityName: string) {
   const item = FACE_ITEMS[activityName];
   if (!item) return false;
-  const worn = equippedFace.value[item.slot];
+  const worn = draftEquipped.value[item.slot];
   return worn === activityName || (!!worn && FACE_ITEMS[worn]?.id === item.id);
 }
 
 function canWear(activityName: string) {
   const item = FACE_ITEMS[activityName];
   if (!item) return false;
-  if (item.slot === "shirt" && !mascotWearsTops(selectedMascot.value)) return false;
-  if (STARTER_ITEM_KEYS.includes(activityName)) return true;
-  return unlockedFaceItems.value.some((unlocked) => unlocked.activityName === activityName);
+  if (item.slot === "shirt" && !mascotWearsTops(draftMascot.value)) return false;
+  return isRewardUnlocked(activityName);
 }
 
 const visibleWardrobeSections = computed(() =>
-  wardrobeSections.filter((section) => section.slot !== "shirt" || mascotWearsTops(selectedMascot.value)),
+  wardrobeSections.filter((section) => section.slot !== "shirt" || mascotWearsTops(draftMascot.value)),
 );
 
 function selectMascot(id: MascotId) {
-  selectedMascot.value = id;
-  saveEquipped();
+  draftMascot.value = id;
+  message.value = "";
 }
 
 function toggleFaceItem(activityName: string) {
   const item = FACE_ITEMS[activityName];
   if (!item || !canWear(activityName)) return;
-  equippedFace.value = {
-    ...equippedFace.value,
+  draftEquipped.value = {
+    ...draftEquipped.value,
     [item.slot]: isWorn(activityName) ? null : activityName,
   };
-  saveEquipped();
+  message.value = "";
+}
+
+function saveAvatar() {
+  if (!account.value || navigationBusy.value) return;
+  const key = faceStorageKey();
+  try {
+    window.localStorage.setItem(key, JSON.stringify({
+      selectedMascotId: draftMascot.value,
+      equipped: draftEquipped.value,
+    }));
+    selectedMascot.value = draftMascot.value;
+    equippedFace.value = { ...draftEquipped.value };
+    error.value = "";
+    message.value = "Avatar saved.";
+  } catch {
+    error.value = "Your avatar couldn't be saved. Please try again.";
+  }
 }
 
 function openAvatar() {
   if (navigationBusy.value || !account.value || screen.value === "avatar") return;
   rememberHere();
+  draftMascot.value = selectedMascot.value;
+  draftEquipped.value = { ...equippedFace.value };
   error.value = "";
   message.value = "";
   screen.value = "avatar";
@@ -930,6 +988,7 @@ onMounted(() => {
 
 <template>
   <div class="app-shell">
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="site-header">
       <a class="brand" href="/" :aria-disabled="navigationBusy" @click.prevent="goHome">
         <span class="brand-icon"><AppIcon name="sparkles" :size="27" /></span>
@@ -938,7 +997,7 @@ onMounted(() => {
 
       <div v-if="account" class="account-menu">
         <span>
-          Hi, {{ profile?.name || account }}!
+          {{ profile?.name || account }}
         </span>
         <button
           class="nav-avatar"
@@ -963,7 +1022,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <main class="main-content">
+    <main id="main-content" class="main-content" tabindex="-1">
       <MotionReveal :show="Boolean(error) && screen !== 'auth' && screen !== 'account-error'">
       <div
         class="notification error"
@@ -973,7 +1032,7 @@ onMounted(() => {
       </div>
       </MotionReveal>
 
-      <MotionReveal :show="Boolean(message)">
+      <MotionReveal :show="Boolean(message) && screen !== 'auth'">
       <div
         class="notification success"
         role="status"
@@ -988,13 +1047,12 @@ onMounted(() => {
         key="loading"
         class="initial-loading"
       >
-        <h2>Getting your adventure ready...</h2>
-        <p>Just a moment!</p>
+        <p role="status">Loading…</p>
       </section>
 
       <section v-else-if="screen === 'account-error'" key="account-error" class="initial-loading">
-        <h1>We couldn’t open Ask Jordan</h1>
-        <p>We couldn’t load your profile and adventures right now. Check your connection, then try again.</p>
+        <h1>Couldn’t load your account</h1>
+        <p>Check your connection and try again.</p>
         <div class="recovery-actions">
           <button class="button button-primary" :disabled="navigationBusy" @click="restoreAccount">Try again</button>
           <a class="button button-light" href="/" @click.prevent="returnToMainPage">Back to main page</a>
@@ -1008,19 +1066,17 @@ onMounted(() => {
         class="welcome"
       >
         <div class="welcome-copy">
-          <span class="eyebrow">
-            YOUR JOURNEY STARTS HERE
-          </span>
-
           <h1>
-            Discover what
-            <span>makes you curious.</span>
+            Explore
+            <span>your interests.</span>
           </h1>
 
 
         </div>
 
         <div class="auth-card">
+          <h2 v-if="authMode === 'recover'">Reset password</h2>
+          <h2 v-else-if="authMode === 'reset'">New password</h2>
           <div
             v-if="authMode === 'sign-in' || authMode === 'register'"
             class="auth-modes"
@@ -1069,6 +1125,9 @@ onMounted(() => {
                   <label for="username">Username</label>
                   <input
                     id="username"
+                    name="username"
+                    :spellcheck="false"
+                    autocapitalize="none"
                     v-model="username"
                     autocomplete="username"
                     placeholder="Your username"
@@ -1080,6 +1139,9 @@ onMounted(() => {
                   <label for="email">Email</label>
                   <input
                     id="email"
+                    name="email"
+                    :spellcheck="false"
+                    autocapitalize="none"
                     v-model="email"
                     type="email"
                     autocomplete="email"
@@ -1092,6 +1154,7 @@ onMounted(() => {
                   <label for="password">{{ authMode === 'reset' ? 'New password' : 'Password' }}</label>
                   <input
                     id="password"
+                    name="password"
                     v-model="password"
                     type="password"
                     :autocomplete="authMode === 'sign-in' ? 'current-password' : 'new-password'"
@@ -1104,6 +1167,7 @@ onMounted(() => {
                   <label for="confirm-password">Confirm password</label>
                   <input
                     id="confirm-password"
+                    name="confirm-password"
                     v-model="confirmPassword"
                     type="password"
                     autocomplete="new-password"
@@ -1125,7 +1189,7 @@ onMounted(() => {
                   type="submit"
                   :disabled="loading"
                 >
-                  {{ loading ? "Please wait..." : authMode === "register" ? "Create account" : authMode === "recover" ? "Send reset link" : authMode === "reset" ? "Save new password" : "Sign in" }}
+                  {{ loading ? "Please wait…" : authMode === "register" ? "Create account" : authMode === "recover" ? "Send reset link" : authMode === "reset" ? "Save new password" : "Sign in" }}
                 </button>
                 <button
                   v-if="authMode === 'recover' || authMode === 'reset'"
@@ -1146,7 +1210,7 @@ onMounted(() => {
         key="profile"
         class="profile-page"
       >
-        <h1>Your profile</h1>
+        <h1>Profile</h1>
 
         <div class="profile-workspace">
           <nav class="profile-tabs" role="tablist" aria-label="Profile sections" @keydown="handleProfileTabKeydown">
@@ -1173,25 +1237,32 @@ onMounted(() => {
             <section id="profile-panel-background" v-show="activeProfileTab === 'background'"
               role="tabpanel" aria-labelledby="profile-tab-background" tabindex="0">
               <form class="profile-card" @submit.prevent="saveProfile">
-                <label for="profile-name">Your Name</label>
-                <input id="profile-name" v-model="profileName" placeholder="Your name" maxlength="80" required />
-                <label for="profile-about">Tell us a bit about you. (optional)</label>
+                <label for="profile-name">Name</label>
+                <input id="profile-name" name="name" autocomplete="name" v-model="profileName" placeholder="Your name…" maxlength="80" required />
+                <label for="profile-about">About you (optional)</label>
                 <textarea id="profile-about" v-model="profileAbout"
-                  placeholder="I like soccer, music, drawing, movies..." rows="5"
+                  name="about" placeholder="I like soccer, music, drawing, movies…" rows="5"
+                  @keydown.meta.enter.prevent="saveProfile" @keydown.ctrl.enter.prevent="saveProfile"
                   aria-describedby="profile-guidance"></textarea>
-                <p id="profile-guidance" class="profile-guidance">Saved changes apply only to new adventures.</p>
-                <button class="button button-primary" type="submit" :disabled="loading || !profileName.trim()">
-                  {{ loading ? "Saving profile..." : profile ? "Save profile" : "Let's explore!" }}
-                  <AppIcon v-if="!loading && !profile" name="arrow-right" />
-                </button>
-                <button v-if="profile" class="button button-light" type="button"
-                  :disabled="navigationBusy" @click="cancelProfile">Cancel</button>
+                <p id="profile-guidance" class="profile-guidance">Used for new stories and suggestions.</p>
+                <div class="profile-form-actions">
+                  <button class="button button-primary" type="submit" :disabled="loading">
+                    {{ loading ? "Saving…" : profile ? "Save profile" : "Save and continue" }}
+                    <AppIcon v-if="!loading && !profile" name="arrow-right" />
+                  </button>
+                  <button v-if="profile" class="button button-light" type="button"
+                    :disabled="navigationBusy" @click="cancelProfile">Cancel</button>
+                </div>
               </form>
               <section v-if="account" class="account-danger" aria-label="Account deletion">
-                <button v-if="!showDeleteAccount" class="delete-account-toggle" type="button"
-                  :disabled="navigationBusy" @click="toggleDeleteAccount">Delete account</button>
+                <div class="account-danger-heading">
+                  <button class="button button-danger-outline" type="button"
+                    :aria-expanded="showDeleteAccount" aria-controls="delete-account-panel"
+                    :disabled="navigationBusy" @click="toggleDeleteAccount">{{ showDeleteAccount ? "Close" : "Delete account" }}</button>
+                </div>
                 <MotionReveal :show="showDeleteAccount">
-                  <form class="delete-account-form" @submit.prevent="deleteAccount">
+                  <form id="delete-account-panel" class="delete-account-form" @submit.prevent="deleteAccount">
+                    <p class="delete-account-warning">This deletes your account and all saved data. It cannot be undone.</p>
                     <MotionReveal :show="Boolean(deleteError)">
                       <div class="notification error" role="alert">{{ deleteError }}</div>
                     </MotionReveal>
@@ -1201,7 +1272,7 @@ onMounted(() => {
                     <input id="delete-password" v-model="deletePassword" type="password" autocomplete="current-password" :disabled="loading" required />
                     <div class="delete-account-actions">
                       <button class="button button-light" type="button" :disabled="loading" @click="toggleDeleteAccount">Cancel</button>
-                      <button class="button button-primary" type="submit"
+                      <button class="button button-danger" type="submit"
                         :disabled="navigationBusy || deleteConfirmation !== account || !deletePassword">
                         {{ loading ? "Deleting account…" : "Permanently delete account" }}
                       </button>
@@ -1214,8 +1285,8 @@ onMounted(() => {
             <section id="profile-panel-exploration" v-show="activeProfileTab === 'exploration'"
               class="exploration-map" role="tabpanel" aria-labelledby="profile-tab-exploration" tabindex="0">
               <div class="exploration-map-heading">
-                <h2>Your exploration map</h2>
-                <span>{{ mapActivities.length }} {{ mapActivities.length === 1 ? "spot" : "spots" }}</span>
+                <h2>Exploration map</h2>
+                <span>{{ mapActivities.length }} {{ mapActivities.length === 1 ? "activity" : "activities" }}</span>
               </div>
               <div class="exploration-map-canvas">
                 <svg v-if="mapActivities.length" class="exploration-map-spokes" viewBox="0 0 1000 1000" aria-hidden="true">
@@ -1250,20 +1321,29 @@ onMounted(() => {
                 </div>
               </div>
               <div v-if="mapFocus" class="exploration-map-detail">
-                <div>
+                <div class="exploration-map-summary">
                   <h3>{{ mapFocus.name }}</h3>
                   <p>{{ mapDetail }}</p>
+                  <div v-if="mapProgress" class="map-progress-row">
+                    <span class="interest-progress-track map-progress-track" role="progressbar"
+                      :aria-label="`${mapFocus.name} progress`" :aria-valuenow="mapProgress.percent"
+                      :aria-valuetext="mapProgress.description" aria-valuemin="0" aria-valuemax="100"
+                      :title="mapProgress.description">
+                      <span :style="{ width: `${mapProgress.percent}%` }"></span>
+                    </span>
+                    <span class="map-progress-value">{{ mapProgress.percent }}%</span>
+                  </div>
                 </div>
                 <button class="button button-primary" type="button" :disabled="navigationBusy" @click="openStory(mapFocus)">
                   {{ mapFocus.status === "started" ? "Continue" : mapFocus.status === "completed" ? "Open" : "Start" }}
                 </button>
               </div>
-              <p v-else class="profile-empty-state">Save an interest and it will show up here.</p>
+              <p v-else class="profile-empty-state">No activities saved or started.</p>
             </section>
 
             <section id="profile-panel-interests" v-show="activeProfileTab === 'interests'"
               class="profile-interests" role="tabpanel" aria-labelledby="profile-tab-interests" tabindex="0">
-              <h2>Your Interests</h2>
+              <h2>Interests</h2>
               <ul v-if="interestedActivities.length" class="interest-list">
                 <li v-for="activity in interestedActivities" :key="activity.activity">
                   <button class="interest-row" type="button" :disabled="navigationBusy"
@@ -1281,7 +1361,7 @@ onMounted(() => {
                   </button>
                 </li>
               </ul>
-              <p v-else class="profile-empty-state">Save activities you like and they’ll show up here.</p>
+              <p v-else class="profile-empty-state">No saved interests.</p>
             </section>
           </div>
         </div>
@@ -1289,24 +1369,34 @@ onMounted(() => {
 
       <!-- AVATAR -->
       <section v-else-if="screen === 'avatar'" key="avatar" class="avatar-page">
-        <button class="button button-light avatar-back" type="button" :disabled="navigationBusy" @click="goBack">Back</button>
-        <h1>Your avatar</h1>
+        <button class="button button-light back-button" type="button" aria-label="Back" title="Back" :disabled="navigationBusy" @click="goBack">
+          <AppIcon name="arrow-left" />
+        </button>
+        <div class="avatar-heading">
+          <h1>Avatar</h1>
+          <button class="button button-primary" type="button" :disabled="navigationBusy || !avatarHasChanges" @click="saveAvatar">
+            <AppIcon name="check" :size="18" /> Save avatar
+          </button>
+        </div>
         <div class="avatar-layout">
-          <div class="map-node-preview">
-            <AvatarRenderer :mascot-id="selectedMascot" :equipped-items="equippedFace" :size="160" :label="avatarLabel" />
+          <div class="avatar-preview">
+            <div class="map-node-preview">
+              <AvatarRenderer :mascot-id="draftMascot" :equipped-items="draftEquipped" :size="160" :label="draftAvatarLabel" />
+            </div>
+            <p v-if="avatarHasChanges" role="status">Unsaved changes</p>
           </div>
           <div class="avatar-wardrobe">
             <section class="wardrobe-section">
-              <h2>Choose your companion</h2>
+              <h2>Character</h2>
               <div class="wardrobe-icons">
                 <button
                   v-for="mascot in MASCOT_OPTIONS"
                   :key="mascot.id"
                   class="wardrobe-icon companion"
                   type="button"
-                  :class="{ active: selectedMascot === mascot.id }"
+                  :class="{ active: draftMascot === mascot.id }"
                   :aria-label="mascot.name"
-                  :aria-pressed="selectedMascot === mascot.id"
+                  :aria-pressed="draftMascot === mascot.id"
                   :title="mascot.name"
                   @click="selectMascot(mascot.id)"
                 >
@@ -1316,6 +1406,7 @@ onMounted(() => {
             </section>
             <section v-for="section in visibleWardrobeSections" :key="section.slot" class="wardrobe-section">
               <h2>{{ section.title }}</h2>
+              <p v-if="!itemsInSlot(section.slot).some(item => !item.locked)">{{ section.empty }}</p>
               <div class="wardrobe-icons">
                 <button
                   v-for="item in itemsInSlot(section.slot)"
@@ -1350,14 +1441,14 @@ onMounted(() => {
         key="activities"
         class="explore-page"
       >
-        <h1>What are you curious about?</h1>
+        <h1>Activities</h1>
 
         <div class="search-bar">
           <AppIcon name="search" :size="23" />
 
           <input
             v-model="search"
-            placeholder="Search activities..."
+            placeholder="Search activities…"
             aria-label="Search activities"
           />
         </div>
@@ -1366,15 +1457,19 @@ onMounted(() => {
           <div class="suggestions-heading">
             <div>
               <h2 id="suggestions-heading">Suggested for you</h2>
-              <p>You might like</p>
             </div>
             <button
               class="button button-light"
+              :class="{ 'suggestions-refresh': suggestedActivities.length }"
               type="button"
+              :aria-label="suggestedActivities.length ? 'Refresh suggestions' : undefined"
+              :title="suggestedActivities.length ? 'Refresh suggestions' : undefined"
+              :aria-busy="refreshingSuggestions"
               :disabled="loading"
               @click="generateSuggestions"
             >
-              {{ loading ? "Finding ideas..." : suggestedActivities.length ? "Refresh suggestions" : "Get suggestions" }}
+              <AppIcon v-if="suggestedActivities.length" name="refresh" :class="{ 'refresh-spinning': refreshingSuggestions }" />
+              <template v-else>{{ refreshingSuggestions ? "Finding ideas…" : "Get suggestions" }}</template>
             </button>
           </div>
 
@@ -1391,19 +1486,19 @@ onMounted(() => {
               :key="suggestion.suggestion"
               class="activity-card suggestion-card"
             >
-              <RewardBadge :activity-name="suggestion.name" :unlocked="isRewardUnlocked(suggestion.name)" />
               <div class="activity-icon" aria-hidden="true">
                 {{ activityEmoji(suggestion.name) }}
               </div>
               <h3>{{ suggestion.name }}</h3>
               <p>{{ suggestion.description }}</p>
+              <RewardBadge :activity-name="suggestion.name" :unlocked="isRewardUnlocked(suggestion.name)" />
               <div class="activity-card-actions suggestion-actions">
                 <button
                   class="button button-light"
                   type="button"
                   @click="dismissSuggestion(suggestion)"
                 >
-                  Not for me
+                  Dismiss
                 </button>
                 <button
                   class="button button-primary"
@@ -1411,7 +1506,7 @@ onMounted(() => {
                   :disabled="openingActivity === suggestion.activity"
                   @click="openStory(suggestion)"
                 >
-                  {{ openingActivity === suggestion.activity ? "Loading..." : "Explore" }}
+                  {{ openingActivity === suggestion.activity ? "Loading…" : "Start" }}
                   <AppIcon v-if="openingActivity !== suggestion.activity" name="arrow-right" />
                 </button>
               </div>
@@ -1420,7 +1515,7 @@ onMounted(() => {
         </section>
 
         <div class="section-heading">
-          <h2>Explore</h2>
+          <h2>All activities</h2>
           <span aria-hidden="true">·</span>
           <span>{{ filteredActivities.length }} activities</span>
         </div>
@@ -1431,7 +1526,6 @@ onMounted(() => {
             :key="activity.activity"
             class="activity-card"
           >
-            <RewardBadge :activity-name="activity.name" :unlocked="isRewardUnlocked(activity.name)" />
             <div class="activity-icon">
               {{ activityEmoji(activity.name) }}
             </div>
@@ -1439,6 +1533,7 @@ onMounted(() => {
             <h3>{{ activity.name }}</h3>
 
             <p>{{ activity.description }}</p>
+            <RewardBadge :activity-name="activity.name" :unlocked="isRewardUnlocked(activity.name)" />
 
             <div class="activity-card-actions">
               <button
@@ -1454,8 +1549,8 @@ onMounted(() => {
                 <AppIcon :name="savedSubjects.has(activity.activity) ? 'check' : 'plus'" :size="18" />
                 {{
                   savedSubjects.has(activity.activity)
-                    ? "Interested"
-                    : "I'm interested"
+                    ? "Saved"
+                    : "Save interest"
                 }}
               </button>
 
@@ -1466,10 +1561,10 @@ onMounted(() => {
               >
                 {{
                   openingActivity === activity.activity
-                    ? "Loading..."
+                    ? "Loading…"
                     : startedStories[activity.activity]
-                      ? "Continue story"
-                      : "Start adventure"
+                      ? "Continue"
+                      : "Start"
                 }}
                 <AppIcon v-if="openingActivity !== activity.activity" name="arrow-right" />
               </button>

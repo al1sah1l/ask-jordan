@@ -161,6 +161,9 @@ describe("OpenAI Progressive Generator", () => {
     expect(sentBody.store).toBe(false);
     expect(sentBody.text.format.type)
       .toBe("json_schema");
+    expect(sentBody.instructions).toContain("\\n\\n in JSON strings");
+    expect(sentBody.instructions).toContain("\\n in JSON strings");
+    expect(sentBody.instructions).not.toContain("\\\\n");
   });
 
   test("retries malformed content once", async () => {

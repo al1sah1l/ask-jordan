@@ -4,6 +4,7 @@ import { computed, ref, watch } from "vue";
 import MotionReveal from "./MotionReveal.vue";
 import MotionDisclosure from "./MotionDisclosure.vue";
 import NarrativePassage from "./NarrativePassage.vue";
+import ChallengeSteps from "./ChallengeSteps.vue";
 import AppIcon from "./AppIcon.vue";
 import { freezeLeavingItem, restoreEnteringItem } from "../utils/motion";
 import { chapterProgress } from "../utils/storyProgress";
@@ -154,7 +155,7 @@ async function load() {
   try {
     await refresh();
   } catch (err) {
-    error.value = friendlyError(err, "Couldn't load your saved adventure. Please retry.");
+    error.value = friendlyError(err, "Couldn't load your story. Try again.");
   } finally {
     setBusy(false);
   }
@@ -186,7 +187,7 @@ async function submitChoice() {
     if (mutationError) {
       error.value = friendlyError(mutationError, "Couldn't confirm your answer was saved.");
     } else {
-      notice.value = "Your decision has been saved.";
+      notice.value = "Answer saved.";
     }
   } catch (err) {
     error.value = friendlyError(err, "Couldn't reload your progress. Please retry loading before continuing.");
@@ -259,7 +260,7 @@ async function saveReflection() {
     if (mutationError) {
       error.value = friendlyError(mutationError, "Couldn't confirm your reflection was saved.");
     } else {
-      notice.value = "Reflection saved! Your next chapter is unlocked.";
+      notice.value = "Reflection saved.";
     }
   } catch (err) {
     error.value = friendlyError(err, "Couldn't reload your reflection status. Please retry loading.");
@@ -291,7 +292,7 @@ async function nextChapter() {
     if (mutationError) {
       error.value = friendlyError(mutationError, "Couldn't confirm your new chapter was saved.");
     } else {
-      notice.value = "A new chapter is ready!";
+      notice.value = "Chapter ready.";
     }
   } catch (err) {
     error.value = friendlyError(err, "Couldn't reload your next chapter. Please retry loading.");
@@ -323,8 +324,8 @@ async function completeExploration() {
       error.value = friendlyError(mutationError, "Couldn't confirm your exploration was completed.");
     } else {
       notice.value = grantedItem
-        ? "Exploration completed. You earned an item. Open Avatar to wear it."
-        : "Exploration completed! You can revisit your saved chapters and reflections anytime.";
+        ? "Activity complete. Reward available in Avatar."
+        : "Activity complete.";
     }
   } catch (err) {
     error.value = friendlyError(err, "Couldn't reload your completion status. Please retry loading.");
@@ -348,12 +349,11 @@ watch(() => props.storyId, () => {
 
 <template>
   <section class="story-reader progressive-reader" :aria-busy="loading">
-    <button class="button button-light story-back" type="button" :disabled="loading" @click="emit('back')">
-      <AppIcon name="arrow-left" /> Back
+    <button class="button button-light back-button story-back" type="button" aria-label="Back" title="Back" :disabled="loading" @click="emit('back')">
+      <AppIcon name="arrow-left" />
     </button>
 
     <div class="story-heading">
-      <span class="eyebrow">YOUR LEARNING ADVENTURE</span>
       <h1>{{ activityName }}</h1>
     </div>
 
@@ -361,7 +361,7 @@ watch(() => props.storyId, () => {
     <div class="notification error" role="alert">
       {{ error }}
       <button class="button button-light" type="button" :disabled="loading" @click="load">
-        Reload progress
+        Try again
       </button>
     </div>
     </MotionReveal>
@@ -369,7 +369,7 @@ watch(() => props.storyId, () => {
     <MotionReveal :show="Boolean(notice)">
       <p class="notification success" role="status">{{ notice }}</p>
     </MotionReveal>
-    <p v-if="loading" class="story-loading" role="status">Updating your adventure...</p>
+    <p v-if="loading" class="story-loading" role="status">Loading…</p>
 
     <div v-if="latest" class="story-progress">
       <div class="story-progress-title">
@@ -397,26 +397,29 @@ watch(() => props.storyId, () => {
       <MotionDisclosure v-for="chapter in chapters.slice(0, -1)" :key="chapter.chapter"
         :title="`Chapter ${chapter.position}: ${chapter.theory.topic}`">
 
-        <p>{{ chapter.theory.explanation }}</p>
+        <NarrativePassage :text="chapter.theory.explanation" />
         <NarrativePassage :text="chapter.introduction" />
         <div v-if="chapter.firstDecision" class="story-previous-answer">
           <strong>{{ chapter.firstDecision.question }}</strong>
-          <p>Your saved answer: {{ chapter.firstDecision.answer }}</p>
+          <p>Your answer: {{ chapter.firstDecision.answer }}</p>
         </div>
         <NarrativePassage v-if="chapter.secondScene" :text="chapter.secondScene" />
         <div v-if="chapter.secondDecision" class="story-previous-answer">
           <strong>{{ chapter.secondDecision.question }}</strong>
-          <p>Your saved answer: {{ chapter.secondDecision.answer }}</p>
+          <p>Your answer: {{ chapter.secondDecision.answer }}</p>
         </div>
         <NarrativePassage v-if="chapter.conclusion" :text="chapter.conclusion" />
-        <p v-if="chapter.practicalChallenge"><strong>Your mini challenge:</strong> {{ chapter.practicalChallenge }}</p>
+        <div v-if="chapter.practicalChallenge">
+          <h3>Mini challenge</h3>
+          <ChallengeSteps :text="chapter.practicalChallenge" />
+        </div>
 
         <div
           v-if="savedEntry(chapter.chapter) &&
                 (savedEntry(chapter.chapter)!.text || savedEntry(chapter.chapter)!.images.length)"
           class="progressive-saved-reflection"
         >
-          <h3>My reflection</h3>
+          <h3>Your reflection</h3>
           <p v-if="savedEntry(chapter.chapter)!.text">{{ savedEntry(chapter.chapter)!.text }}</p>
 
           <div v-if="savedEntry(chapter.chapter)!.images.length" class="work-photos progressive-photo-gallery">
@@ -451,7 +454,7 @@ watch(() => props.storyId, () => {
         <MotionReveal :show="Boolean(latest.firstDecision)">
         <div v-if="latest.firstDecision" class="story-previous-answer">
           <strong>{{ latest.firstDecision.question }}</strong>
-          <p>Your choice: {{ latest.firstDecision.answer }}</p>
+          <p>Your answer: {{ latest.firstDecision.answer }}</p>
         </div>
         </MotionReveal>
 
@@ -463,7 +466,7 @@ watch(() => props.storyId, () => {
         <MotionReveal :show="Boolean(latest.secondDecision)">
         <div v-if="latest.secondDecision" class="story-previous-answer">
           <strong>{{ latest.secondDecision.question }}</strong>
-          <p>Your choice: {{ latest.secondDecision.answer }}</p>
+          <p>Your answer: {{ latest.secondDecision.answer }}</p>
         </div>
         </MotionReveal>
 
@@ -476,10 +479,8 @@ watch(() => props.storyId, () => {
         <div class="story-challenge">
           <span class="story-challenge-icon" aria-hidden="true">⭐</span>
           <div>
-            <h3>Your mini challenge</h3>
-            <ol class="challenge-steps">
-              <li v-for="(step, index) in latest.practicalChallenge?.split(/\n+/).map(line => line.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean)" :key="index">{{ step }}</li>
-            </ol>
+            <h3>Mini challenge</h3>
+            <ChallengeSteps :text="latest.practicalChallenge!" />
           </div>
         </div>
         </MotionReveal>
@@ -510,7 +511,7 @@ watch(() => props.storyId, () => {
         ></textarea>
 
         <button class="button button-primary" type="submit" :disabled="!canAnswer">
-          {{ loading ? "Saving..." : "Make my choice" }}
+          {{ loading ? "Saving…" : "Continue" }}
           <AppIcon v-if="!loading" name="arrow-right" />
         </button>
       </form>
@@ -519,10 +520,8 @@ watch(() => props.storyId, () => {
       <MotionReveal :show="stage === 'awaiting-reflection'">
       <section class="activity-work">
         <h2>Your reflection</h2>
-        <p>After trying the challenge, describe what you did and what you noticed. You can also share photos of your work.</p>
-
         <form @submit.prevent="saveReflection">
-          <label for="progressive-reflection">What did you discover?</label>
+          <label for="progressive-reflection" class="sr-only">Reflection</label>
 
           <textarea
             id="progressive-reflection"
@@ -530,7 +529,8 @@ watch(() => props.storyId, () => {
             rows="5"
             :maxlength="photoLimits.maxTextCharacters"
             :disabled="loading"
-            placeholder="I tried... I noticed... I would like to explore..."
+            placeholder="What did you try? What did you notice?"
+            @keydown.meta.enter.prevent="saveReflection" @keydown.ctrl.enter.prevent="saveReflection"
           ></textarea>
 
           <div class="work-photo-heading">
@@ -548,7 +548,7 @@ watch(() => props.storyId, () => {
           />
 
           <p class="progressive-caption">
-            JPEG, PNG, or WebP. Large photos are compressed before saving.
+            JPEG, PNG, or WebP.
           </p>
 
           <TransitionGroup name="motion-list" tag="div" class="work-photos progressive-photo-gallery" @before-enter="restoreEnteringItem" @before-leave="freezeLeavingItem">
@@ -576,7 +576,7 @@ watch(() => props.storyId, () => {
           </TransitionGroup>
 
           <button class="button button-primary" type="submit" :disabled="!canSaveReflection">
-            {{ loading ? "Saving..." : "Save reflection" }}
+            {{ loading ? "Saving…" : "Save reflection" }}
             <AppIcon v-if="!loading" name="check" />
           </button>
         </form>
@@ -585,17 +585,14 @@ watch(() => props.storyId, () => {
 
       <MotionReveal :show="stage === 'reflected'">
       <section class="story-complete-card">
-        <div class="story-complete-icon" aria-hidden="true">⭐</div>
-        <h2>{{ explorationCompleted ? "Exploration completed!" : "Chapter complete!" }}</h2>
-        <p v-if="explorationCompleted">You've completed this exploration. Your chapters, choices, and reflections are saved for you to revisit.</p>
-        <p v-else>Your reflection is saved. Ready to explore something new?</p>
+        <h2>{{ explorationCompleted ? "Activity complete" : "Chapter complete" }}</h2>
 
         <div
           v-if="savedEntry(latest.chapter) &&
                 (savedEntry(latest.chapter)!.text || savedEntry(latest.chapter)!.images.length)"
           class="progressive-saved-reflection"
         >
-          <h3>My reflection</h3>
+          <h3>Your reflection</h3>
           <p v-if="savedEntry(latest.chapter)!.text">{{ savedEntry(latest.chapter)!.text }}</p>
 
           <div v-if="savedEntry(latest.chapter)!.images.length" class="work-photos progressive-photo-gallery">
@@ -613,21 +610,17 @@ watch(() => props.storyId, () => {
           </div>
         </div>
 
-        <template v-if="!explorationCompleted">
+        <div v-if="!explorationCompleted" class="completion-actions">
           <button class="button button-primary" type="button" :disabled="loading" @click="nextChapter">
-            {{ loading ? "Creating chapter..." : "Start next chapter" }}
+            {{ loading ? "Creating chapter…" : "Next chapter" }}
             <AppIcon v-if="!loading" name="arrow-right" />
           </button>
 
-          <div v-if="canCompleteExploration" class="exploration-completion-action">
-            <p>You've finished at least three chapters. You can keep exploring or mark this activity as completed.</p>
-            <button class="button button-light" type="button" :disabled="loading" @click="completeExploration">
-              {{ loading ? "Completing..." : "Complete exploration" }}
+            <button v-if="canCompleteExploration" class="button button-light" type="button" :disabled="loading" @click="completeExploration">
+              {{ loading ? "Completing…" : "Complete activity" }}
               <AppIcon v-if="!loading" name="check" />
             </button>
-          </div>
-        </template>
-        <p v-else class="exploration-completion-status" role="status">✓ Completed — your progress is saved.</p>
+        </div>
       </section>
       </MotionReveal>
     </template>
@@ -656,22 +649,14 @@ watch(() => props.storyId, () => {
 </template>
 
 <style scoped>
-.exploration-completion-action {
-  margin-top: 18px;
-  padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: #f5f8ff;
-}
-.exploration-completion-action p { margin: 0 0 12px; line-height: 1.6; }
-.exploration-completion-status { margin-top: 18px; font-weight: 800; }
+.completion-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; }
+.completion-actions .button { margin-top: 0; }
+@media (max-width: 640px) { .completion-actions { flex-direction: column; } }
 
 .progressive-reader {
   padding-bottom: 60px;
 }
 
-.progressive-reader .story-back { margin-bottom: 12px; }
-.progressive-reader .story-heading { margin-top: 12px; }
 
 .progressive-theory {
   padding: 24px;
@@ -859,8 +844,8 @@ watch(() => props.storyId, () => {
   right: 12px;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border: 0;
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.75);

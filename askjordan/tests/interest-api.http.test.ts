@@ -26,6 +26,7 @@ if (!process.env.MONGODB_URL) {
 
 class MockInterestGenerator implements InterestGenerator {
   async recommendActivities(input: InterestGenerationInput): Promise<string[]> {
+    recommendationInputs.push(structuredClone(input));
     return input.candidates
       .slice(0, input.limit)
       .map((item) => item.activity);
@@ -77,6 +78,7 @@ import type {
 const ORIGIN = "http://127.0.0.1:8080";
 const PASSWORD = "test-password-123";
 const generatedInputs: StoryChapterContext[] = [];
+const recommendationInputs: InterestGenerationInput[] = [];
 
 class MockStoryGenerator implements StoryGenerator {
   async generateChapter(
@@ -195,6 +197,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   generatedInputs.length = 0;
+  recommendationInputs.length = 0;
   await testDb.db.dropDatabase();
 
   app = assembleApplication(
@@ -227,6 +230,27 @@ afterAll(async () => {
 });
 
 describe("Interest API over HTTP", () => {
+  test("suggestions use only the authenticated student's latest saved description", async () => {
+    const cookie = await registerUser("george");
+    await post("/account/create", { name: "George", about: "I like sports and dogs" }, cookie);
+    const other = await registerUser("sarah");
+    await post("/account/create", { name: "Sarah", about: "I like robotics" }, other);
+
+    expect((await post("/interests/suggestions/generate", {}, cookie)).status).toBe(200);
+    expect(recommendationInputs.at(-1)?.profileAbout).toBe("I like sports and dogs");
+    expect(recommendationInputs.at(-1)?.candidates[0].name).toStartWith("Sports");
+    expect((await post("/interests/suggestions/generate", { profileAbout: "I like robotics" }, cookie)).status).toBe(400);
+
+    await post("/account/update", { name: "George", about: "I like music" }, cookie);
+    expect((await post("/interests/suggestions/generate", {}, cookie)).status).toBe(200);
+    expect(recommendationInputs.at(-1)?.profileAbout).toBe("I like music");
+    expect(recommendationInputs.at(-1)?.candidates[0].name).toBe("Music Production");
+
+    await post("/account/update", { name: "George", about: "" }, cookie);
+    expect((await post("/interests/suggestions/generate", {}, cookie)).status).toBe(200);
+    expect(recommendationInputs.at(-1)?.profileAbout).toBe("");
+  });
+
   test("user can view, generate, and dismiss suggestions", async () => {
     const cookie = await registerUser("george");
     const catalog = await post("/interests/activities", {}, cookie);

@@ -54,13 +54,15 @@ watch(() => props.storyId, () => { void detectStory(); }, { immediate: true });
 <template>
   <Transition name="app-screen" mode="out-in" @before-enter="element => element.removeAttribute('inert')" @before-leave="element => element.setAttribute('inert', '')">
   <section v-if="mode === 'loading'" class="story-reader">
-    <p class="story-loading" role="status">Loading your adventure...</p>
+    <p class="story-loading" role="status">Loading story…</p>
   </section>
 
   <section v-else-if="mode === 'error'" class="story-reader">
     <div class="notification error" role="alert">{{ error }}</div>
-    <button class="button button-light" type="button" @click="detectStory">Retry loading</button>
-    <button class="button button-light" type="button" @click="emit('back')"><AppIcon name="arrow-left" /> Back</button>
+    <div class="reader-recovery-actions">
+      <button class="button button-light back-button" type="button" aria-label="Back" title="Back" @click="emit('back')"><AppIcon name="arrow-left" /></button>
+      <button class="button button-light" type="button" @click="detectStory">Try again</button>
+    </div>
   </section>
 
   <ProgressiveStoryReader
