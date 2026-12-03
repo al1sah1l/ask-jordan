@@ -1,47 +1,100 @@
-# Ask Jordan Alpha
+# Ask Jordan Beta
 
-Ask Jordan lets a student create an account, save a profile, browse eight activities, and read an interactive adventure guided by Jordan. New stories use progressive learning chapters with two decisions, a conclusion, a practical challenge, and a reflection before the next chapter. Existing three-chapter stories remain supported.
+Ask Jordan helps students explore eight activities through interactive adventures guided by Jordan. A student creates an account, saves a profile, and picks an activity. In each new chapter, the student makes two decisions, reads the outcome, and gets a practical challenge to try. Saving a reflection unlocks the next chapter. Students who started an adventure in the original three-chapter format can still reopen and finish it.
 
 ## Run locally
 
-Use Bun 1.3.4 or newer and Podman with Compose. Install the package dependencies with `bun install`, copy `.env.example` to `.env`, and set `MONGODB_URL` to your MongoDB connection. `bun run dev` starts MongoDB and the backend/frontend development processes. Open http://127.0.0.1:8080. You can also start MongoDB with `bun run db:up`, then run `bun run dev:backend` and `bun run dev:frontend` in separate terminals. Match `PUBLIC_ORIGIN` to the browser origin if deploying elsewhere.
+Use Bun 1.3.4 or newer and Podman with Compose. From the project directory, run `bun install`, then copy `.env.example` to `.env`. Set `MONGODB_URL` in `.env` to your MongoDB connection URL.
 
-The development frontend redirects `localhost:8080` to `127.0.0.1:8080` so browser requests match `PUBLIC_ORIGIN`. Its loopback-only HTTP proxy uses a local session cookie with `HttpOnly` and `SameSite=Strict`, translating it to the backend's secure cookie name. This permits local testing in browsers that reject secure cookies over HTTP. The production backend continues to issue `Secure`, `__Host-` session cookies and should be served over HTTPS. Register a new account with a 3–32-character username (letters, numbers, underscores, or hyphens), an email address, and an 8–128-character password. Sign in with the username and password. The email is used only to send a reset link. Forgot password emails a one-time reset link when `RESEND_API_KEY` and `RESEND_FROM` are set; without them, local development prints the link in the backend log. No default app account is seeded.
+Run `bun run dev` to start MongoDB, the backend, and the frontend together. To run them separately, start MongoDB with `bun run db:up`, then run `bun run dev:backend` and `bun run dev:frontend` in separate terminals. Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
-Profile includes an account-deletion control at the bottom. The authenticated `POST /api/account/delete` route requires the current password and an exact username confirmation. It removes the user's profile, interests, both story formats, explorations, reflections/photos, avatar records, cached suggestions, credentials, password-reset links, and all sessions. The host drains in-flight API requests and temporarily blocks new requests during deletion, preventing an older generation or save from restoring deleted state. Other users and the shared catalog remain intact. Cleanup is retryable after a storage failure; success is returned only after every cleanup step succeeds. MongoDB in local Compose is standalone, so cleanup across collections is not transactional.
+The development frontend redirects `localhost:8080` to `127.0.0.1:8080` so the browser origin matches `PUBLIC_ORIGIN`. Some browsers reject secure cookies over HTTP. To support local testing, the frontend uses a loopback-only HTTP proxy that translates between a local session cookie and the backend’s secure cookie name. The local cookie uses `HttpOnly` and `SameSite=Strict`. In production, serve the backend over HTTPS and set `PUBLIC_ORIGIN` to the origin students will visit. The production backend issues `Secure` cookies with the `__Host-` prefix.
 
-Both live story prompts request 100–150 words per narrative passage, short paragraphs, and separate dialogue turns. Learning overviews use one or two short sentences. Existing saved stories keep their content while the reader formats dense passages into shorter paragraphs. Motion uses shared easing and respects reduced-motion preferences. Chapter progress is displayed in the reader, with a small progress line only for started adventures in Your Interests.
+## Accounts and profiles
+
+Create an account on your first visit. The app has no default account. Choose a username of 3–32 characters using letters, numbers, underscores, or hyphens. Registration also requires an email address and a password of 8–128 characters. Use your username and password to sign in.
+
+The app uses your email address only for password resets. When `RESEND_API_KEY` and `RESEND_FROM` are configured, **Forgot password** emails you a one-time reset link. Without those settings, local development prints the link in the backend log.
+
+After signing in, enter a display name and, if you like, a short description. You might mention what interests you, what you’ve already tried, or what materials you have available. You can edit these details under **Profile** or cancel your changes before saving. Each new story uses the description you last saved. An existing story keeps the description it started with, even after you edit your profile or the server restores the story.
+
+## Choosing and reading an adventure
+
+Browse the eight activities or mark one **Interested** to save it under **Your Interests**. Click its row to open it, or click the interest button again to remove it from the list. Each student can have one story per activity across both story formats. Returning to an activity reopens that story.
+
+Your saved name and description stay visible in a sticky panel as you read. The reader shows your chapter progress, and **Your Interests** shows a small progress line for adventures you’ve started. Click **Ask Jordan** in the header to return to the activities.
+
+In a progressive chapter, answer two decisions to see how the scene turns out. After the conclusion, you can try the practical challenge and save a reflection. Earlier chapters remain available in full through the story history. An original story ends when you reach its third chapter. In both formats, completing the exploration is a separate action. Reaching the ending or saving work leaves the exploration open.
+
+Refreshing the page reopens the story at its URL after the app verifies that it belongs to the signed-in student. The reader loads accepted answers, passages, endings, and challenges from MongoDB. It discards unsubmitted drafts on refresh. Returning to Activities or signing out clears the story URL.
+
+## Suggestions
+
+**Get suggestions** returns at most three activities. It skips anything you have already started, dismissed, or marked not interested, then ranks what is left from your saved interests and from activities connected to those. Dismissing a suggestion does not change your saved interests. Opening one starts its story, and if every activity has been started or dismissed, the list is empty.
+
+## Completing an exploration
+
+A reflection unlocks the next chapter. You can mark the exploration complete only after three chapters have each been reflected. 
+
+## Exploration map
+
+The map shows saved interests, stories in progress, and completed explorations. It does not store its own copy. Back returns to the page that opened the story.
+
+## Avatar
+
+The face is one companion plus one top, one pair of glasses, one hat, and one prop. A jersey, sweater, cap, explorer hat, beanie, basketball, and pen are wearable immediately. The camera, clapperboard, reading glasses, visor goggles, and headphones unlock when that activity is completed. The equipped face is saved in the browser for that account. `equip` still stores one held item on the head or the body.
+
+## Saving reflections and photos
+
+Beneath the final activity, you can save text, photos, or both. A reflection can contain up to 5,000 characters after trimming and up to three JPEG, PNG, or WebP photos. Each saved photo can be up to 1 MiB. The browser fits larger phone photos within that limit without cropping them.
+
+After a successful save, the button briefly reads **Saved**. You can reopen your private work and edit it on the same reflection page. Each save replaces the photo list with the photos currently shown, so removing a photo takes effect when you save.
+
+The server fully decodes each image to verify that it is readable and matches its declared format. It rejects images over 16 million pixels, as well as animated or multiframe PNG and WebP files. Each JSON request is limited to 5 MiB.
 
 ## Story generation
 
-`STORY_GENERATION_MODE=auto` uses OpenAI when `OPENAI_API_KEY` is configured and prepared stories otherwise. `live` explicitly attempts OpenAI. `prepared` forces prepared stories without an OpenAI request, even when a key is present. `OPENAI_STORY_MODEL` defaults to `gpt-4.1-mini`. Keep keys on the backend only.
+Keep `OPENAI_API_KEY` on the backend. `OPENAI_STORY_MODEL` defaults to `gpt-4.1-mini`. The original and progressive story formats have separate generation settings.
 
-`PROGRESSIVE_GENERATION_MODE` accepts `auto` (the default), `prepared`, `live`, or `disabled`. Auto uses prepared learning chapters without a key and attempts OpenAI with a key. Live requires a key. Auto and live fall back to prepared content independently for the introduction, each decision's consequence, and subsequent chapters when a call fails, times out, or returns unusable content. Prepared mode makes no model calls; disabled refuses generation. When the progressive mode is unset, `STORY_GENERATION_MODE=prepared` also selects prepared learning chapters. Prepared learning chapters reuse the activity's adventure and add a planning, testing, and reflection overview.
+| Mode             | `STORY_GENERATION_MODE`                                                 | `PROGRESSIVE_GENERATION_MODE`                                                  |
+| ---------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `auto` (default) | Uses OpenAI when a key is configured and prepared stories otherwise.    | Uses OpenAI when a key is configured and prepared learning chapters otherwise. |
+| `prepared`       | Uses prepared stories even when a key is present. Makes no model calls. | Uses prepared learning chapters. Makes no model calls.                         |
+| `live`           | Explicitly attempts OpenAI generation.                                  | Requires a key and attempts OpenAI generation.                                 |
+| `disabled`       | Unsupported.                                                            | Refuses generation requests.                                                   |
 
-Every OpenAI error, timeout, or unusable chapter falls back to the same production prepared generator. Prepared stories cover all eight catalog activities and include a generic unknown-activity adventure. Answers select consequences in later scenes. Prepared why questions take text answers. Live generation may supply two to four answers for an applicable closed decision; invalid choices fall back to a coherent prepared scene. Recognized unanswered legacy prepared prompts upgrade to the current why questions on restoration, while answered historical chapters retain their original questions and accepted answers. OpenAI generation validates chapter structure and retries malformed content once. Profile context and answers are treated as bounded data rather than instructions; live generation remains probabilistic.
+If `PROGRESSIVE_GENERATION_MODE` is unset, setting `STORY_GENERATION_MODE=prepared` also selects prepared learning chapters.
 
-## Profile and story journey
+Prepared stories cover all eight activities, with a generic adventure for an unrecognized activity. A student’s answers determine which consequences appear in later scenes. Prepared learning chapters reuse the activity’s adventure and add a short overview of what the student will plan, test, and reflect on.
 
-Create an account, enter a display name and an optional description, then choose an activity. Use Profile in the header to edit your saved details or cancel without saving. Activities marked Interested appear as clickable rows under Your Interests; click the interest button again to remove one. The Ask Jordan header returns to activities. Interests, activities you have tried, and available resources can make useful profile context. New stories capture the latest saved description. Existing stories retain their original description snapshot, including after profile updates and server restoration.
+Both live prompts ask for 100–150 words per narrative passage, short paragraphs, and separate paragraphs when the speaker changes. Learning overviews use one or two short sentences. The reader also breaks up dense passages in older stories for display while preserving the saved text. Animations share the same easing and respect the reader’s reduced-motion preference.
 
-The saved name and description remain visible in a sticky panel while reading. Refresh reopens the current story from its URL after verifying it against the signed-in user's saved stories. Accepted answers, narrative passages, endings, and challenges reload from MongoDB; previous progressive chapters expose their full content in history. Returning to Activities or signing out clears the story URL. Unsubmitted drafts are not persisted.
+Live generation treats the profile and answers as bounded input data. The model’s output can still vary, so the generator checks the chapter structure and retries malformed content once. OpenAI errors, timeouts, and unusable output fall back to the same prepared generator used in production. For progressive stories, fallback applies independently to the introduction, each decision’s consequence, and subsequent chapters. A timeout while generating one consequence can therefore be handled with prepared content for that scene.
 
-Continue with two answers, read the ending, and try the mini challenge when ready. Save a reflection, photos, or both beneath the final activity. Private work reopens from MongoDB and can be replaced or edited without changing its page identity. Upload up to three JPEG, PNG, or WebP photos and up to 5,000 trimmed text characters. Saved photos are limited to 1 MiB each; the browser fits larger phone photos to that limit without cropping. The Save button briefly reads Saved after success. The server fully decodes images, rejects corrupt or mismatched content, limits images to 16 million pixels, rejects animated/multiframe PNG and WebP images, and bounds each JSON request to 5 MiB. Removing photos and saving replaces the saved image list. Saving work does not complete the exploration. Return to activities to reopen the same story. Account ownership comes from the session cookie. Profiles, story chapters, answers, preferences, and exploration state are persisted in MongoDB. When a story read fails, retry loading. After an uncertain answer submission, the reader checks saved state before permitting another answer.
+Prepared questions that ask *why* accept a written response. For a closed decision, live generation may offer two to four choices. If those choices are invalid, the generator uses a prepared scene with a coherent decision. When restoring an older prepared chapter, the app upgrades recognized unanswered prompts to the current *why* questions. Chapters the student already answered keep their original questions and accepted answers.
+
+## Persistence and retries
+
+The server identifies the student through the session cookie. MongoDB stores profiles, preferences, story chapters, accepted answers, and exploration state. Reflection pages are stored separately from the application snapshot so uploaded photos do not all count toward one snapshot document’s size limit. Before either reflection route reads or writes work, it resolves the session and checks that the student owns the story and has reached its final activity. A database failure returns an unavailable error, including on reads, so a failed load cannot appear to be an empty reflection.
+
+If a story fails to load, retry the read. If the connection drops just after you submit an answer, the server may already have accepted it. The reader checks saved state before enabling another submission. For API callers, story continuation accepts an optional `expectedChapter` guard and rejects stale or repeated guarded answers. Omitting the field defaults it to `null` for legacy callers. Fetch the story after an uncertain response to see which answer was saved. Story generation and exploration creation are coordinated actions without a shared database transaction.
+
+If a reflection save receives an uncertain response, reopen the saved work to check what reached the server. A replacement retry uses the same authorized combination of student, story, and final chapter, preserving the reflection page’s identity. If two replacements succeed, the last write wins.
+
+## Deleting an account
+
+The deletion control is on the **About you** tab. The authenticated `POST /api/account/delete` route requires the current password and an exact match for the username. It deletes the student’s profile, interests, stories in both formats, explorations, reflections and photos, avatar records, cached suggestions, credentials, password-reset links, and all sessions. Other students’ records and the shared activity catalog remain intact.
+
+During deletion, the host temporarily blocks new API requests and waits for in-flight requests to finish. This prevents an earlier story generation or save from writing the student’s data back after cleanup. Local Compose runs standalone MongoDB, so deletion across collections is not transactional. If storage fails partway through, cleanup can be retried. The route reports success only after every step finishes.
 
 ## Validation
 
-With MongoDB running and `MONGODB_URL` set, run `bun test` and `bun run check`. The tests use isolated temporary MongoDB databases. `bun run check` validates source agreement, generated artifacts, and TypeScript.
+With MongoDB running and `MONGODB_URL` set, run `bun test` and `bun run check`. The tests use isolated temporary MongoDB databases. `bun run check` checks source agreement, validates generated artifacts, and runs TypeScript checks. Use `bun run check:design` to validate all authored contracts.
 
-Run `bun run check:design` to validate all authored contracts. Reflection pages are stored separately from the application snapshot, so uploaded photos do not share one snapshot document limit. Database failures produce an unavailable error, never an empty or unsaved result. Both reflection routes resolve the cookie session and verify the owned story has reached its final activity before accessing work.
+To check the frontend production build without writing build output, run the installed Vite API directly.
 
-A frontend production build can be checked through the installed Vite API:
-
-```sh
+```
 bun -e 'import { build } from "vite"; import vue from "@vitejs/plugin-vue"; await build({ root: "web", plugins: [vue()], build: { write: false } });'
 ```
 
-`bun run generate` is the project command for generated contracts when approved design or composition changes require it. Do not edit generated artifacts by hand.
-
-## Alpha boundaries
-
-A student has at most one story per activity across both formats. Original stories have three chapters; progressive stories allow another chapter after a saved reflection. Reaching an original story's third chapter ends that story; it does not complete the exploration. Exploration completion remains a separate step. Story generation and exploration creation are coordinated actions rather than a database transaction. An uncertain network response is reconciled by reading saved state; story continuation accepts an optional `expectedChapter` guard (omission defaults to null for legacy callers). Stale or repeated guarded answers refuse; fetch the story after an uncertain response. Reflection replacement retries use the authorized user/story/final-chapter tuple and preserve page identity. Reopen saved work after an uncertain reply; accepted replacements use last-writer-wins semantics. Live OpenAI calls need working network access and a valid server key.
+When an approved design or composition change requires updated contracts, regenerate them with `bun run generate`. Make edits in the authored sources and let the generator update the artifacts.

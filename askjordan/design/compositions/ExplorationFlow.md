@@ -36,6 +36,12 @@ The application workflow checks that all three story
 chapters exist before allowing the student to complete
 the exploration.
 
+A progressive story can be completed only when it has
+at least three chapters and every chapter has a saved
+reflection. That completion grants the story's activity
+through AvatarCustomizing.grant. If the user already
+holds the activity, the same item is kept.
+
 ## Design Rationale
 
 StoryGeneration owns the story and its chapters.
@@ -52,4 +58,4 @@ their independently defined responsibilities.
 - Concept state is currently stored in memory.
 - The reaction is not a database transaction.
 - If the follow-up exploration action fails, the generated story is not automatically rolled back.
-- The user-facing completion workflow is not yet exposed as a frontend endpoint.
+- The progressive reader exposes completion after the third reflected chapter, and that route grants the activity.

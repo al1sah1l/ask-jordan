@@ -337,7 +337,7 @@ getEquipped (user: User): (worn: set Worn)
 
 **note**
 
-`grant` has no caller. The user can only equip an item they already hold, so until some other action grants one, there is nothing to put on the avatar.
+Completing a progressive exploration calls `grant` with that story's activity. The user can equip a held item on the head or the body. The face they see is a companion with one top, one pair of glasses, one hat, and one prop. A few pieces are wearable immediately. Finishing an activity unlocks that activity's piece. The equipped face is saved for the account in the browser.
 
 ## ExplorationTracking
 

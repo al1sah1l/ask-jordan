@@ -349,7 +349,7 @@ watch(() => props.storyId, () => {
 <template>
   <section class="story-reader progressive-reader" :aria-busy="loading">
     <button class="button button-light story-back" type="button" :disabled="loading" @click="emit('back')">
-      <AppIcon name="arrow-left" /> Activities
+      <AppIcon name="arrow-left" /> Back
     </button>
 
     <div class="story-heading">

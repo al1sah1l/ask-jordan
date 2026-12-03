@@ -29,6 +29,8 @@ type AuthMode = "sign-in" | "register" | "recover" | "reset";
 type ProfileTab = "background" | "exploration" | "interests";
 
 const screen = ref<Screen>("auth");
+type Place = { screen: "profile" | "activities" | "story" | "avatar"; profileTab: ProfileTab };
+const trail = ref<Place[]>([]);
 
 const account = ref<string | null>(null);
 const profile = ref<Profile | null>(null);
@@ -84,10 +86,10 @@ const suggestions = ref<InterestSuggestion[]>([]);
 
 const search = ref("");
 const loading = ref(false);
+const openingActivity = ref<string | null>(null);
 const initializing = ref(true);
 const readerBusy = ref(false);
 const navigationBusy = computed(() => loading.value || initializing.value || readerBusy.value);
-const profileReturnScreen = ref<Screen>("activities");
 const error = ref("");
 const message = ref("");
 
@@ -154,16 +156,46 @@ const exploredActivities = computed(() => {
       status: statusByActivity.get(activity.activity)!,
     }));
 
-  return explored.map((activity, index) => {
-    const angle = (index / explored.length) * Math.PI * 2 - Math.PI / 2;
-    const radius = 39;
+  return explored.map((activity) => ({
+    ...activity,
+    status: activity.status as "saved" | "started" | "completed",
+  }));
+});
 
+const mapActivities = computed(() => {
+  const byId = new Map<string, (typeof exploredActivities.value)[number]>();
+  for (const activity of interestedActivities.value) {
+    byId.set(activity.activity, { ...activity, status: "saved" });
+  }
+  for (const activity of exploredActivities.value) byId.set(activity.activity, activity);
+  return [...byId.values()].map((activity, index, items) => {
+    const angle = (index / items.length) * Math.PI * 2 - Math.PI / 2;
+    const radius = 39;
     return {
       ...activity,
       x: 50 + Math.cos(angle) * radius,
       y: 50 + Math.sin(angle) * radius,
     };
   });
+});
+
+const mapFocusId = ref<string | null>(null);
+const mapFocus = computed(() =>
+  mapActivities.value.find((activity) => activity.activity === mapFocusId.value) ?? mapActivities.value[0] ?? null,
+);
+const mapDetail = computed(() => {
+  const activity = mapFocus.value;
+  if (!activity) return "";
+  const reward = FACE_ITEMS[activity.name]?.name;
+  const state = activity.status === "completed"
+    ? "You finished this."
+    : activity.status === "started"
+      ? "This one is in progress."
+      : "You saved this.";
+  if (!reward) return state;
+  return activity.status === "completed"
+    ? `${state} You unlocked ${reward}.`
+    : `${state} Finishing it unlocks ${reward}.`;
 });
 
 const suggestedActivities = computed(() =>
@@ -313,8 +345,15 @@ async function saveProfile() {
     profile.value = { profile: result.profile, name, about };
     profileName.value = name;
     profileAbout.value = about;
-    if (!editing || profileReturnScreen.value === "activities") await loadCatalog();
-    screen.value = editing ? profileReturnScreen.value : "activities";
+    const place = editing ? trail.value.at(-1) ?? { screen: "activities" as const, profileTab: activeProfileTab.value } : null;
+    if (!place || place.screen === "activities") await loadCatalog();
+    if (place) {
+      trail.value.pop();
+      activeProfileTab.value = place.profileTab;
+      screen.value = place.screen;
+    } else {
+      screen.value = "activities";
+    }
     message.value = "Profile saved. New adventures will use these details.";
   });
 }
@@ -470,6 +509,7 @@ function clearAccountState() {
     search.value = "";
 
     screen.value = "auth";
+    trail.value = [];
     showDeleteAccount.value = false;
     deletePassword.value = "";
     deleteConfirmation.value = "";
@@ -526,7 +566,7 @@ async function generateSuggestions() {
     suggestions.value = result.suggestions;
     message.value = result.suggestions.length
       ? "New ideas are ready to explore."
-      : "No new suggestions right now. Try saving an interest or starting an activity.";
+      : "You've tried or skipped them all.";
   });
 }
 
@@ -541,32 +581,76 @@ async function dismissSuggestion(suggestion: InterestSuggestion) {
 }
 
 async function openStory(activity: Activity) {
-  await run(async () => {
-    selectedActivityName.value = activity.name;
+  if (loading.value) return;
+  openingActivity.value = activity.activity;
+  try {
+    await run(async () => {
+      selectedActivityName.value = activity.name;
 
-    const existing =
-      startedStories.value[activity.activity];
+      const existing =
+        startedStories.value[activity.activity];
 
-    if (existing) {
-      selectedStory.value = existing;
-      rememberStory(existing);
+      if (existing) {
+        selectedStory.value = existing;
+        rememberStory(existing);
+        rememberHere();
+        screen.value = "story";
+        return;
+      }
+
+      const result = await api.startStory(
+        activity.activity,
+      );
+
+      startedStories.value = {
+        ...startedStories.value,
+        [activity.activity]: result.story,
+      };
+
+      selectedStory.value = result.story;
+      rememberStory(result.story);
+      rememberHere();
       screen.value = "story";
-      return;
-    }
+    });
+  } finally {
+    openingActivity.value = null;
+  }
+}
 
-    const result = await api.startStory(
-      activity.activity,
-    );
+function currentPlace(): Place {
+  const here = screen.value;
+  return {
+    screen: here === "profile" || here === "story" || here === "avatar" ? here : "activities",
+    profileTab: activeProfileTab.value,
+  };
+}
 
-    startedStories.value = {
-      ...startedStories.value,
-      [activity.activity]: result.story,
-    };
+function rememberHere() {
+  trail.value.push(currentPlace());
+}
 
-    selectedStory.value = result.story;
-    rememberStory(result.story);
-    screen.value = "story";
-  });
+function leaveTo(place: Place) {
+  activeProfileTab.value = place.profileTab;
+  screen.value = place.screen;
+}
+
+async function goBack() {
+  if (navigationBusy.value) return;
+  const place = trail.value.pop() ?? { screen: "activities" as const, profileTab: "background" as const };
+  const leavingStory = screen.value === "story";
+  if (leavingStory) {
+    rememberStory(null);
+    selectedStory.value = null;
+    selectedActivityName.value = "";
+  }
+  error.value = "";
+  message.value = "";
+  leaveTo(place);
+  if (leavingStory) {
+    await run(async () => {
+      await loadCatalog();
+    });
+  }
 }
 
 async function backToActivities() {
@@ -591,6 +675,7 @@ async function goHome() {
     returnToMainPage();
     return;
   }
+  trail.value = [];
   if (account.value && profile.value) {
     await backToActivities();
   } else {
@@ -753,15 +838,16 @@ function toggleFaceItem(activityName: string) {
 }
 
 function openAvatar() {
-  if (navigationBusy.value || !account.value) return;
+  if (navigationBusy.value || !account.value || screen.value === "avatar") return;
+  rememberHere();
   error.value = "";
   message.value = "";
   screen.value = "avatar";
 }
 
 async function editProfile() {
-  if (navigationBusy.value || !profile.value) return;
-  profileReturnScreen.value = screen.value;
+  if (navigationBusy.value || !profile.value || screen.value === "profile") return;
+  rememberHere();
   activeProfileTab.value = "background";
   profileName.value = profile.value.name;
   profileAbout.value = profile.value.about;
@@ -787,7 +873,7 @@ function cancelProfile() {
   profileName.value = profile.value.name;
   profileAbout.value = profile.value.about;
   error.value = "";
-  screen.value = profileReturnScreen.value;
+  leaveTo(trail.value.pop() ?? { screen: "activities", profileTab: "background" });
 }
 
 async function restoreAccount() {
@@ -1101,17 +1187,39 @@ onMounted(() => {
                 <button v-if="profile" class="button button-light" type="button"
                   :disabled="navigationBusy" @click="cancelProfile">Cancel</button>
               </form>
+              <section v-if="account" class="account-danger" aria-label="Account deletion">
+                <button v-if="!showDeleteAccount" class="delete-account-toggle" type="button"
+                  :disabled="navigationBusy" @click="toggleDeleteAccount">Delete account</button>
+                <MotionReveal :show="showDeleteAccount">
+                  <form class="delete-account-form" @submit.prevent="deleteAccount">
+                    <MotionReveal :show="Boolean(deleteError)">
+                      <div class="notification error" role="alert">{{ deleteError }}</div>
+                    </MotionReveal>
+                    <label for="delete-confirmation">Type your username, <strong>{{ account }}</strong>, to confirm</label>
+                    <input id="delete-confirmation" v-model="deleteConfirmation" autocomplete="off" :disabled="loading" required />
+                    <label for="delete-password">Your password</label>
+                    <input id="delete-password" v-model="deletePassword" type="password" autocomplete="current-password" :disabled="loading" required />
+                    <div class="delete-account-actions">
+                      <button class="button button-light" type="button" :disabled="loading" @click="toggleDeleteAccount">Cancel</button>
+                      <button class="button button-primary" type="submit"
+                        :disabled="navigationBusy || deleteConfirmation !== account || !deletePassword">
+                        {{ loading ? "Deleting account…" : "Permanently delete account" }}
+                      </button>
+                    </div>
+                  </form>
+                </MotionReveal>
+              </section>
             </section>
 
             <section id="profile-panel-exploration" v-show="activeProfileTab === 'exploration'"
               class="exploration-map" role="tabpanel" aria-labelledby="profile-tab-exploration" tabindex="0">
               <div class="exploration-map-heading">
                 <h2>Your exploration map</h2>
-                <span>{{ exploredActivities.length }} {{ exploredActivities.length === 1 ? "interest" : "interests" }} explored</span>
+                <span>{{ mapActivities.length }} {{ mapActivities.length === 1 ? "spot" : "spots" }}</span>
               </div>
               <div class="exploration-map-canvas">
-                <svg v-if="exploredActivities.length" class="exploration-map-spokes" viewBox="0 0 1000 1000" aria-hidden="true">
-                  <line v-for="activity in exploredActivities" :key="activity.activity"
+                <svg v-if="mapActivities.length" class="exploration-map-spokes" viewBox="0 0 1000 1000" aria-hidden="true">
+                  <line v-for="activity in mapActivities" :key="activity.activity"
                     x1="500" y1="500" :x2="activity.x * 10" :y2="activity.y * 10" />
                 </svg>
                 <button
@@ -1124,19 +1232,33 @@ onMounted(() => {
                 >
                   <AvatarRenderer :mascot-id="selectedMascot" :equipped-items="equippedFace" :size="160" label="" />
                 </button>
-                <div v-if="exploredActivities.length" class="exploration-map-branches" aria-label="Explored interests">
-                  <button v-for="activity in exploredActivities" :key="activity.activity"
-                    class="exploration-map-node" :style="{ left: `${activity.x}%`, top: `${activity.y}%` }"
-                    type="button" :disabled="navigationBusy" @click="openStory(activity)">
+                <div v-if="mapActivities.length" class="exploration-map-branches" aria-label="Your interests">
+                  <button v-for="activity in mapActivities" :key="activity.activity"
+                    class="exploration-map-node"
+                    :class="{ picked: mapFocus?.activity === activity.activity }"
+                    :style="{ left: `${activity.x}%`, top: `${activity.y}%` }"
+                    type="button" :disabled="navigationBusy"
+                    @mouseenter="mapFocusId = activity.activity"
+                    @focus="mapFocusId = activity.activity"
+                    @click="openStory(activity)">
                     <span class="exploration-map-icon" aria-hidden="true">{{ activityEmoji(activity.name) }}</span>
                     <span class="exploration-map-name">{{ activity.name }}</span>
-                    <span class="exploration-map-status" :class="{ completed: activity.status === 'completed' }">
-                      {{ activity.status === "completed" ? "Completed" : "In progress" }}
+                    <span class="exploration-map-status" :class="activity.status">
+                      {{ activity.status === "completed" ? "Completed" : activity.status === "started" ? "In progress" : "Saved" }}
                     </span>
                   </button>
                 </div>
               </div>
-              <p v-if="!exploredActivities.length" class="profile-empty-state">Your map will grow as you start exploring activities.</p>
+              <div v-if="mapFocus" class="exploration-map-detail">
+                <div>
+                  <h3>{{ mapFocus.name }}</h3>
+                  <p>{{ mapDetail }}</p>
+                </div>
+                <button class="button button-primary" type="button" :disabled="navigationBusy" @click="openStory(mapFocus)">
+                  {{ mapFocus.status === "started" ? "Continue" : mapFocus.status === "completed" ? "Open" : "Start" }}
+                </button>
+              </div>
+              <p v-else class="profile-empty-state">Save an interest and it will show up here.</p>
             </section>
 
             <section id="profile-panel-interests" v-show="activeProfileTab === 'interests'"
@@ -1163,34 +1285,11 @@ onMounted(() => {
             </section>
           </div>
         </div>
-
-        <section v-if="account && activeProfileTab === 'background'" class="account-danger" aria-label="Account deletion">
-          <button v-if="!showDeleteAccount" class="button button-danger-outline" type="button"
-            :disabled="navigationBusy" @click="toggleDeleteAccount">Delete account</button>
-          <MotionReveal :show="showDeleteAccount">
-            <form class="delete-account-form" @submit.prevent="deleteAccount">
-              <MotionReveal :show="Boolean(deleteError)">
-                <div class="notification error" role="alert">{{ deleteError }}</div>
-              </MotionReveal>
-              <label for="delete-confirmation">Type your username, <strong>{{ account }}</strong>, to confirm</label>
-              <input id="delete-confirmation" v-model="deleteConfirmation" autocomplete="off" :disabled="loading" required />
-              <label for="delete-password">Your password</label>
-              <input id="delete-password" v-model="deletePassword" type="password" autocomplete="current-password" :disabled="loading" required />
-              <div class="delete-account-actions">
-                <button class="button button-light" type="button" :disabled="loading" @click="toggleDeleteAccount">Cancel</button>
-                <button class="button button-primary" type="submit"
-                  :disabled="navigationBusy || deleteConfirmation !== account || !deletePassword">
-                  {{ loading ? "Deleting account…" : "Permanently delete account" }}
-                </button>
-              </div>
-            </form>
-          </MotionReveal>
-        </section>
       </section>
 
       <!-- AVATAR -->
       <section v-else-if="screen === 'avatar'" key="avatar" class="avatar-page">
-        <button class="button button-light avatar-back" type="button" :disabled="navigationBusy" @click="goHome">Back</button>
+        <button class="button button-light avatar-back" type="button" :disabled="navigationBusy" @click="goBack">Back</button>
         <h1>Your avatar</h1>
         <div class="avatar-layout">
           <div class="map-node-preview">
@@ -1263,11 +1362,11 @@ onMounted(() => {
           />
         </div>
 
-        <section class="suggestions-section" aria-labelledby="suggestions-heading">
+        <section class="suggestions-section" :class="{ 'is-empty': !suggestedActivities.length }" aria-labelledby="suggestions-heading">
           <div class="suggestions-heading">
             <div>
               <h2 id="suggestions-heading">Suggested for you</h2>
-              <p>Explore a new direction, or dismiss ideas you’re not interested in.</p>
+              <p>You might like</p>
             </div>
             <button
               class="button button-light"
@@ -1302,7 +1401,6 @@ onMounted(() => {
                 <button
                   class="button button-light"
                   type="button"
-                  :disabled="loading"
                   @click="dismissSuggestion(suggestion)"
                 >
                   Not for me
@@ -1310,18 +1408,15 @@ onMounted(() => {
                 <button
                   class="button button-primary"
                   type="button"
-                  :disabled="loading"
+                  :disabled="openingActivity === suggestion.activity"
                   @click="openStory(suggestion)"
                 >
-                  Explore
-                  <AppIcon v-if="!loading" name="arrow-right" />
+                  {{ openingActivity === suggestion.activity ? "Loading..." : "Explore" }}
+                  <AppIcon v-if="openingActivity !== suggestion.activity" name="arrow-right" />
                 </button>
               </div>
             </article>
           </TransitionGroup>
-          <p v-else class="suggestions-empty">
-            Get a few ideas based on your interests and activities you’ve started.
-          </p>
         </section>
 
         <div class="section-heading">
@@ -1353,7 +1448,6 @@ onMounted(() => {
                     ? 'button-saved'
                     : 'button-light'
                 "
-                :disabled="loading"
                 :aria-pressed="savedSubjects.has(activity.activity)"
                 @click="saveInterest(activity)"
               >
@@ -1367,17 +1461,17 @@ onMounted(() => {
 
               <button
                 class="button button-primary"
-                :disabled="loading"
+                :disabled="openingActivity === activity.activity"
                 @click="openStory(activity)"
               >
                 {{
-                  loading
+                  openingActivity === activity.activity
                     ? "Loading..."
                     : startedStories[activity.activity]
                       ? "Continue story"
                       : "Start adventure"
                 }}
-                <AppIcon v-if="!loading" name="arrow-right" />
+                <AppIcon v-if="openingActivity !== activity.activity" name="arrow-right" />
               </button>
             </div>
           </article>
@@ -1404,7 +1498,8 @@ onMounted(() => {
         :key="selectedStory"
         :story-id="selectedStory"
         :activity-name="selectedActivityName"
-        @back="backToActivities"
+        @back="goBack"
+        @home="goHome"
         @busy="readerBusy = $event"
       />
       </div>

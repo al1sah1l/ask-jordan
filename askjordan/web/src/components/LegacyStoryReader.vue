@@ -7,7 +7,7 @@ import AppIcon from "./AppIcon.vue";
 import { api, friendlyError, type Chapter } from "../api/client";
 
 const props = defineProps<{ storyId: string; activityName: string }>();
-const emit = defineEmits<{ back: []; busy: [value: boolean] }>();
+const emit = defineEmits<{ back: []; home: []; busy: [value: boolean] }>();
 const chapters = ref<Chapter[]>([]);
 const answer = ref("");
 const loading = ref(false);
@@ -116,7 +116,7 @@ watch(() => props.storyId, () => {
       :disabled="navigationBusy"
       @click="emit('back')"
     >
-      <AppIcon name="arrow-left" /> Activities
+      <AppIcon name="arrow-left" /> Back
     </button>
 
     <div class="story-heading">
@@ -263,7 +263,7 @@ watch(() => props.storyId, () => {
       <button
         class="button button-primary"
         :disabled="navigationBusy"
-        @click="emit('back')"
+        @click="emit('home')"
       >
         Explore more activities <AppIcon name="arrow-right" />
       </button>

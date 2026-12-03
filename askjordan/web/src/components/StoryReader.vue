@@ -7,7 +7,7 @@ import AppIcon from "./AppIcon.vue";
 import { api, ApiError, friendlyError } from "../api/client";
 
 const props = defineProps<{ storyId: string; activityName: string }>();
-const emit = defineEmits<{ back: []; busy: [value: boolean] }>();
+const emit = defineEmits<{ back: []; home: []; busy: [value: boolean] }>();
 
 type ReaderMode = "loading" | "legacy" | "progressive" | "error";
 
@@ -60,7 +60,7 @@ watch(() => props.storyId, () => { void detectStory(); }, { immediate: true });
   <section v-else-if="mode === 'error'" class="story-reader">
     <div class="notification error" role="alert">{{ error }}</div>
     <button class="button button-light" type="button" @click="detectStory">Retry loading</button>
-    <button class="button button-light" type="button" @click="emit('back')"><AppIcon name="arrow-left" /> Activities</button>
+    <button class="button button-light" type="button" @click="emit('back')"><AppIcon name="arrow-left" /> Back</button>
   </section>
 
   <ProgressiveStoryReader
@@ -76,6 +76,7 @@ watch(() => props.storyId, () => { void detectStory(); }, { immediate: true });
     :story-id="storyId"
     :activity-name="activityName"
     @back="emit('back')"
+    @home="emit('home')"
     @busy="setBusy"
   />
   </Transition>

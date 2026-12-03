@@ -8,6 +8,8 @@ Allow a user to customize their avatar by equipping only items that have been gr
 
 When an item is granted to a user, they can equip it in a slot and later retrieve what they are wearing. Only one item can be equipped in a slot at a time. Equipping another item in the same slot replaces the item already there. An item that has not been granted cannot be equipped.
 
+Completing a progressive exploration grants that story's activity. The activity identifier is the item. Granting an activity the user already holds returns the same item.
+
 ## Types
 
 ```types
@@ -15,7 +17,7 @@ external User
   The account Authenticating returned.
 
 opaque Item
-  An item identifier supplied by the caller. No concept creates items yet.
+  An activity identifier supplied by the caller. Completing a progressive exploration grants that activity.
 
 Slot is HEAD or BODY
   Where one granted item can be worn.
@@ -100,3 +102,11 @@ getEquipped (user: User) : returns (worn: WornSet)
 
 ```queries
 ```
+
+## Face
+
+The avatar on the map and on Your avatar is a companion wearing one top, one pair of glasses, one hat, and one prop. The companions are Human, Explorer Fox, Buddy Bot, and Wise Owl. Fox and owl clothing replaces that companion's body. Headphones follow the shape of the chosen head.
+
+A few pieces are wearable before any exploration is completed: the sports jersey, cozy sweater, sporty cap, explorer hat, cozy beanie, basketball, and fountain pen. Finishing an activity unlocks its piece: Sports Photography unlocks the camera, Filmmaking the clapperboard, Creative Writing the reading glasses, Robotics the visor goggles, and Music Production the headphones. Sports Commentary, Game Design, and Sports Analytics use the same cap, explorer hat, and jersey that are already wearable.
+
+One piece is worn in each slot. The companion and the equipped pieces are saved in the browser for that account. `equip` and `clear` still record one held item on HEAD or BODY. Deleting the account removes the stored holdings and the worn slots.

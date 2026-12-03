@@ -27,6 +27,12 @@ The purpose remains interest exploration, not aptitude assessment or career pred
 
 The student may also return to the activity catalog and reopen an existing story without losing progress.
 
+After three chapters have each been reflected, the student can mark that exploration complete. Completing it grants the activity as an avatar item. Saving a reflection does not complete the exploration.
+
+The student can ask for suggestions. A suggestion can be dismissed or opened. Opening it starts that activity's story. Saving an interest stays in InterestCollection. Dismissing a suggestion only marks that suggestion dismissed.
+
+The exploration map shows saved interests, stories in progress, and completed explorations. It is a view of those records. The face in the center opens the avatar.
+
 ## 2. Core Concepts
 
 ### Authenticating
@@ -63,11 +69,11 @@ Activities retain stable IDs in application state. The AI generator receives the
 
 ### InterestGeneration
 
-InterestGeneration can suggest activities using preferences, catalog relationships, and previously started activities.
+InterestGeneration suggests up to three activities from the saved preferences, the catalog, the connections between activities, and the activities already started. It stores each suggestion as pending or dismissed. It does not keep a second copy of saved interests.
 
-Students are not limited to recommendations: they can browse and choose activities themselves.
+Dismissing a suggestion excludes that activity from later suggestions. An activity that already has a story is excluded too. Accepting a suggestion saves it with InterestCollection.setPreference.
 
-Recommendation is not the same as judging aptitude or determining what a student is capable of doing.
+Students can still browse the catalog and choose an activity themselves. A suggestion is not a judgment of aptitude.
 
 ### StoryGeneration
 
@@ -140,13 +146,15 @@ It remains a separate concept from story generation and reflection storage.
 
 The progressive chapter-completion mechanism does not automatically mean that an entire interest exploration has been completed.
 
-The Alpha interface prioritizes continuous chapter progression rather than a fixed final chapter.
+A progressive exploration can be marked complete after at least three chapters, once every chapter has a saved reflection. That action records the exploration as completed and grants the activity to the avatar.
 
 ### AvatarCustomizing
 
-AvatarCustomizing remains part of the application's existing concept set.
+AvatarCustomizing lets a user wear only items that have been granted.
 
-It is not required for the demonstrated Progressive Story journey in the Alpha interface.
+Completing a progressive exploration grants that story's activity. The user can equip a held item on the head or the body, and only one item is worn in a slot.
+
+The face on the exploration map and on Your avatar is a companion with one top, one pair of glasses, one hat, and one prop. The companions are Human, Explorer Fox, Buddy Bot, and Wise Owl. A sports jersey, cozy sweater, sporty cap, explorer hat, cozy beanie, basketball, and fountain pen can be worn before any exploration is completed. Finishing Sports Photography, Filmmaking, Creative Writing, Robotics, or Music Production unlocks that activity's piece. The companion and the equipped pieces are saved in the browser for that account.
 
 ## 3. Main Data Relationships
 
@@ -273,6 +281,13 @@ Implemented in the current Alpha:
 - Session-based access control
 - Automated backend and TypeScript checks
 
+Also in place for Beta:
+- Email used only for a one-time password reset
+- Suggestions that can be dismissed or opened, with saved interests kept in InterestCollection
+- Marking a progressive exploration complete after three reflected chapters
+- An exploration map of saved, in-progress, and completed activities
+- An avatar face whose exploration pieces unlock when that activity is completed
+
 ## 8. Remaining Work and Limitations
 
 The current Alpha does not establish that AI-generated educational content is consistently accurate or effective for real middle school students.
@@ -282,7 +297,7 @@ Further work includes:
 - User testing with representative participants
 - Evaluating whether decisions create meaningful narrative differences
 - Improving robustness under simultaneous writes or persistence failures
-- Verifying public deployment and configuration
+- Deploying the commit that is submitted, and recording a narration of that version
 - Improving the experience based on testing findings
 
 The design intentionally does not attempt to measure student aptitude, predict careers, or infer a student's interests from one response.
@@ -295,4 +310,4 @@ The existing formal concept contracts continue to specify the original concepts 
 
 The difference is intentional: the Alpha preserves compatibility with previous behavior while introducing a new story format.
 
-Future design work should reconcile the progressive workflow into formal specifications and implementation checks without changing existing action contracts without corresponding code and tests.
+AvatarCustomizing now has a caller. Completing a progressive exploration grants the activity. The face is the wardrobe the student sees. `equip` and `clear` still record one held item on the head or the body.

@@ -9,6 +9,18 @@ Many students limit themselves to activities they already know or those popular 
 
 Our goal is not to assess students' abilities or recommend a single career path. Instead, we want to help them discover what they genuinely enjoy.
 
+## F5: Beta
+
+The beta is at https://ask-jordan.mit-sdg.dev/. Sign-in is the username and password. The email from registration is only used to send a reset link.
+
+Get suggestions returns at most three activities. It skips anything already started, dismissed, or marked not interested, then ranks what is left from saved interests and from activities connected to those. Dismissing a suggestion does not change the saved interests. Opening one starts its story. If every catalog activity has been started or dismissed, the list is empty.
+
+A reflection unlocks the next chapter. It does not finish the exploration. The student can mark the exploration complete once three chapters have each been reflected, and that completion grants the activity.
+
+The map reads saved interests, stories in progress, and completed explorations. It does not keep its own copy. Back returns to the page that opened the story, including the profile tab. The face in the center is the avatar: one companion, and one top, one pair of glasses, one hat, and one prop. A jersey, sweater, cap, explorer hat, beanie, basketball, and pen are wearable immediately. The camera, clapperboard, reading glasses, visor goggles, and headphones unlock when that activity is completed. `equip` still stores one held item on the head or the body.
+
+The Loom link under F4 is the alpha recording.
+
 ## F4: Alpha Checkpoint
 
 **Status:** Functional MVP
@@ -19,7 +31,7 @@ Our goal is not to assess students' abilities or recommend a single career path.
 
 ### Screen Recording
 
-**Narrated demo:** [Watch the Ask Jordan demo on Loom](https://www.loom.com/share/670242d05c6d45268af0f5a433f2b172).
+**Narrated alpha demo:** [Watch the Ask Jordan demo on Loom](https://www.loom.com/share/670242d05c6d45268af0f5a433f2b172).
 
 ### Alpha Features
 
@@ -88,8 +100,6 @@ bun run vue-tsc --noEmit -p web/tsconfig.json
 bun test
 ```
 
-The Alpha will be further evaluated through user testing and feedback before the final release.
-
 ### Progressive exploration end-to-end test
 
 The Beta HTTP integration test covers registration, profile setup, saving an interest, creating a Progressive Story, answering both questions and saving a reflection in each of three chapters, completing the exploration, and verifying persistence after restart.
@@ -113,7 +123,7 @@ bun test tests/progressive-journey.http.test.ts
 
 Deliver a functional MVP demonstrating personalized interest exploration through progressive stories, decisions, challenges, and reflections.
 
-### F5 — Beta (November 30, 2026)
+### F5 — Beta (December 2, 2026)
 
 Improve application reliability, AI content quality, usability, and overall completeness.
 
