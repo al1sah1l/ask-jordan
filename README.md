@@ -17,6 +17,10 @@ Our goal is not to assess students' abilities or recommend a single career path.
 [Summary of Lessons](./usertesting/summaryoflessons.md)
 
 
+### An Aside About User Testing Recordings
+Due to technological challenges when screen recording, the user testing recordings have no audio from the testers themselves, but has video of both the proctor and the testers, as well as audio of the proctor.
+
+
 ## F5: Beta Checkpoint
 
 **Status:** Beta
