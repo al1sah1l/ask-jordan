@@ -14,6 +14,8 @@ Our goal is not to assess students' abilities or recommend a single career path.
 
 [Study Reports](./usertesting/usertestingreports.md)
 
+[Summary of Lessons](./usertesting/summaryoflessons.md)
+
 
 ## F5: Beta Checkpoint
 
