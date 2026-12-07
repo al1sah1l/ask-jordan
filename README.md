@@ -8,6 +8,13 @@ Many students limit themselves to activities they already know or those popular 
 
 Our goal is not to assess students' abilities or recommend a single career path. Instead, we want to help them discover what they genuinely enjoy.
 
+## F6: User Testing
+
+[Task List](./usertesting/usertestingtasklist.md)
+
+[Study Reports](./usertesting/usertestingreports.md)
+
+
 ## F5: Beta Checkpoint
 
 **Status:** Beta
