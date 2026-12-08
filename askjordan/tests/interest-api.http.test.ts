@@ -1,3 +1,4 @@
+import { seedTestAccount } from "./helpers/auth-fixture.ts";
 
 import {
   afterAll,
@@ -157,9 +158,9 @@ function requireString(
 }
 
 async function registerUser(username: string) {
-  const result = await post("/auth/register", {
+  await seedTestAccount(testDb.db, username, PASSWORD);
+  const result = await post("/auth/sign-in", {
     username,
-    email: `${username}@example.com`,
     password: PASSWORD,
   });
 

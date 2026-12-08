@@ -243,8 +243,23 @@ export const api = {
     return post<{ account: string }>("/auth/sign-in", { username, password });
   },
 
-  requestRecovery(email: string) {
-    return post<{ accepted: boolean }>("/auth/recover", { email });
+  requestRecovery(email: string, username?: string) {
+    return post<{ accepted: boolean }>("/auth/recover", { email, username });
+  },
+  startChildRegistration(username: string, guardianEmail: string) {
+    return post<{ request: string; continuationSecret: string }>(
+      "/auth/registration/start", { username, guardianEmail });
+  },
+  childRegistrationStatus(request: string, continuationSecret: string) {
+    return post<{ status: "pending" | "approved" | "claimed" | "declined" }>(
+      "/auth/registration/status", { request, continuationSecret });
+  },
+  finishChildRegistration(request: string, continuationSecret: string) {
+    return post<{ account: string; password: string }>(
+      "/auth/registration/finish", { request, continuationSecret });
+  },
+  approveGuardianDemo(token: string) {
+    return post<{ approved: boolean }>("/auth/registration/approve-demo", { token });
   },
 
   resetPassword(token: string, password: string) {

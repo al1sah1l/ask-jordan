@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Establish an account from a username, an email address, and a password, so an identity claim alone cannot act as proof of identity.
+Establish an account using a unique student username and a password, while allowing multiple child accounts to share a guardian email address.
 
 ## Principle
 
-A user registers a username and email with a password. Another registration with the same username or the same email is refused. Signing in with the username and the wrong password is refused, and the correct password returns the account. A recovery token for that email can set a new password once; the link then stops working, and the old password no longer authenticates.
+A user account has a unique username and a guardian email. Multiple accounts may share the same email. The password is stored only as a salted verifier. A username and the correct password authenticate the account, while incorrect credentials are refused. A single-use recovery token may change the password, after which the previous password no longer authenticates. The application workflow is responsible for obtaining guardian approval before creating a child account.
 
 ## Types
 
@@ -20,7 +20,7 @@ opaque Secret
 ```state
 a set of Accounts with
   a unique username String
-  a unique email String
+  an email String
   a passwordVerifier Secret
 
 a set of Recoveries with
@@ -46,9 +46,6 @@ register (username: String, email: String, password: String) : returns (account:
   where username is already registered
   then
     refuses USERNAME_TAKEN "That username is already registered."
-  where email is already registered
-  then
-    refuses EMAIL_TAKEN "That email is already registered."
   where username, email, and password are accepted
   then
     add a new account with username, email, and a salted verifier derived from password
@@ -62,14 +59,14 @@ authenticate (username: String, password: String) : returns (account: Account)
   then
     returns account
 
-requestRecovery (email: String) : returns (token: String)
+requestRecovery (email: String, username: String) : returns (token: String)
   where email is not a valid email address
   then
     refuses INVALID_EMAIL "Enter a valid email address."
-  where email is not registered, or a reset was just requested
+  where no account matches the supplied email and optional username, or the email alone matches several accounts, or a reset was just requested
   then
     returns token
-  where email is registered
+  where the email and optional username identify exactly one account
   then
     replace any previous reset for that account with a new single-use token that expires in 5 minutes
     returns token

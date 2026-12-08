@@ -46,7 +46,7 @@ test("principle: a registered user signs in with the username and the right pass
     username: "samantha",
     email: "sam@example.com",
     password: "another-one",
-  })).rejects.toBeInstanceOf(EmailTaken);
+  })).resolves.toEqual({ account: "samantha" });
   await expect(authenticating.authenticate({ username: "sam", password: "wrong-password" }))
     .rejects.toBeInstanceOf(InvalidCredentials);
   await expect(authenticating.authenticate({ username: "nobody", password: "long-enough" }))

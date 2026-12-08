@@ -1,3 +1,4 @@
+import { seedTestAccount } from "./helpers/auth-fixture.ts";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createServer, type ViteDevServer } from "vite";
 import { createGateway } from "@mit-sdg/sync-engine/boundary";
@@ -55,9 +56,10 @@ async function post(path: string, body = {}, cookie?: string, origin = ORIGIN) {
   });
 }
 
-test("local HTTP registration retains its session through profile creation, sign-out, and sign-in", async () => {
+test("local HTTP sign-in retains its session through profile creation, sign-out, and sign-in", async () => {
   const credentials = { username: "local-proxy-test", email: "local-proxy-test@example.com", password: "LocalTest123!" };
-  const registered = await post("/auth/register", credentials);
+  await seedTestAccount(database.db, credentials.username, credentials.password, credentials.email);
+  const registered = await post("/auth/sign-in", { username: credentials.username, password: credentials.password });
   expect(registered.status).toBe(200);
   expect(await registered.json()).toEqual({ account: credentials.username });
   const issued = registered.headers.get("set-cookie")!;

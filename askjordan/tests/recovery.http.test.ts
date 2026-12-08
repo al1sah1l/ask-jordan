@@ -1,3 +1,4 @@
+import { seedTestAccount } from "./helpers/auth-fixture.ts";
 /**
  * Email sign-in recovery through the HTTP handler. The mailer is replaced so
  * the test can read the link without sending email.
@@ -50,8 +51,7 @@ function post(path: string, body: object, origin = ORIGIN) {
 }
 
 test("a reset link replaces the password and signs the account in", async () => {
-  const registered = await post("/auth/register", { username: USERNAME, email: EMAIL, password: PASSWORD });
-  expect(registered.status).toBe(200);
+  await seedTestAccount(testDb.db, USERNAME, PASSWORD, EMAIL);
 
   const requested = await post("/auth/recover", { email: "Sam@Example.com" });
   expect(requested.status).toBe(200);
