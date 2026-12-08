@@ -1,3 +1,4 @@
+import { seedTestAccount } from "./helpers/auth-fixture.ts";
 
 import {
   afterAll,
@@ -99,10 +100,10 @@ test("Alpha journey: registration through exploration", async () => {
     };
   }
 
-  // 1. Register
-  const registered = await post("/auth/register", {
+  // 1. Seed test credentials, then sign in through the HTTP boundary.
+  await seedTestAccount(testDb.db, "george", "secure-password-123", "george@example.com");
+  const registered = await post("/auth/sign-in", {
     username: "george",
-    email: "george@example.com",
     password: "secure-password-123",
   });
 

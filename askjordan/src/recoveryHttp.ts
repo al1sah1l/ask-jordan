@@ -77,7 +77,9 @@ async function requestRecovery(
     return json({ error: "INVALID_REQUEST" }, 400);
   }
   try {
-    const { token } = await authenticating.requestRecovery({ email: input.email });
+    const username = "username" in input && typeof input.username === "string"
+      ? input.username.trim() : undefined;
+    const { token } = await authenticating.requestRecovery({ email: input.email, username });
     if (token) {
       const link = `${ORIGIN()}/?reset=${encodeURIComponent(token)}`;
       try {

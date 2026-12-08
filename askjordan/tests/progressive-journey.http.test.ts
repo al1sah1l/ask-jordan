@@ -1,3 +1,4 @@
+import { seedTestAccount } from "./helpers/auth-fixture.ts";
 import { expect, test } from "bun:test";
 import { createGateway } from "@mit-sdg/sync-engine/boundary";
 import { createHttpHandler } from "@mit-sdg/sync-engine-http/handler";
@@ -79,10 +80,10 @@ test("Beta full HTTP journey: register, profile, interest, progressive story, re
       };
     }
 
-    // Register through the actual HTTP boundary and use the issued cookie.
-    const registered = await post("/auth/register", {
+    // Seed test credentials directly, then verify the real HTTP sign-in boundary.
+    await seedTestAccount(database.db, "student", "strong-password-123", "student@example.com");
+    const registered = await post("/auth/sign-in", {
       username: "student",
-      email: "student@example.com",
       password: "strong-password-123",
     });
     expect(registered.status).toBe(200);

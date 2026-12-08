@@ -6,7 +6,6 @@ import sessioningSpec from "@design/concepts/Sessioning.md" with { type: "text" 
 import { AccountConcept, BlankName, NoProfile, ProfileExists } from "./concepts/Account.ts";
 import {
   AuthenticatingConcept,
-  EmailTaken,
   InvalidCredentials,
   InvalidEmail,
   InvalidRecovery,
@@ -38,7 +37,6 @@ const authenticating = registerConcept({
     INVALID_EMAIL: InvalidEmail,
     WEAK_PASSWORD: WeakPassword,
     USERNAME_TAKEN: UsernameTaken,
-    EMAIL_TAKEN: EmailTaken,
     INVALID_CREDENTIALS: InvalidCredentials,
     INVALID_RECOVERY: InvalidRecovery,
   },

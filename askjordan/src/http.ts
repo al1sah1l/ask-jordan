@@ -38,7 +38,6 @@ export const policy = httpPolicy({
       name: "ask-jordan-session",
       input: "session",
       issue: [
-        { path: "/auth/register", value: "session", expires: "expiresAt" },
         { path: "/auth/sign-in", value: "session", expires: "expiresAt" },
       ],
       clear: ["/auth/sign-out"],
