@@ -1124,7 +1124,7 @@ onMounted(() => {
       <section v-else-if="screen === 'auth'" key="auth" class="welcome">
         <div class="welcome-copy"><h1>Explore <span>your interests.</span></h1></div>
         <div class="auth-card">
-          <div v-if="authMode === 'sign-in' || authMode === 'register'" class="auth-modes" role="group" aria-label="Account access">
+          <div v-if="authMode === 'sign-in' || authMode === 'register'" class="auth-modes" :class="{ 'is-register': authMode === 'register' }" role="group" aria-label="Account access">
             <button class="auth-mode" type="button" :aria-pressed="authMode === 'sign-in'" :disabled="loading" @click="switchAuthMode('sign-in')">Sign in</button>
             <button class="auth-mode" type="button" :aria-pressed="authMode === 'register'" :disabled="loading" @click="switchAuthMode('register')">Create account</button>
           </div>
