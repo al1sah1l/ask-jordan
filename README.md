@@ -8,6 +8,10 @@ Many students limit themselves to activities they already know or those popular 
 
 Our goal is not to assess students' abilities or recommend a single career path. Instead, we want to help them discover what they genuinely enjoy.
 
+## F7: Project report
+
+[Project report](writings/F7-project-report.md)
+
 ## F6: User Testing
 
 [Task List](./usertesting/usertestingtasklist.md)
