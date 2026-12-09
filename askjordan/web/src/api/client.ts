@@ -163,12 +163,9 @@ function messageFor(code: string, status: number): string {
     DELETE_PASSWORD_REQUIRED: "Enter your password to delete your account.",
     DELETE_PASSWORD_INCORRECT: "That password isn't correct. Your account hasn't been deleted.",
     INVALID_EMAIL: "Enter a valid email address.",
-    GUARDIAN_VERIFICATION_NOT_CONFIGURED: "New student registration is temporarily unavailable. Please contact the Ask Jordan team.",
-    EMAIL_UNAVAILABLE: "We couldn't send the guardian email. Please try again later.",
-    APPROVAL_PENDING: "Your parent or guardian hasn't confirmed the request yet.",
-    APPROVAL_UNAVAILABLE: "This registration request has already been used or is no longer available.",
-    INVALID_APPROVAL: "This confirmation link is invalid or has expired.",
     USERNAME_TAKEN: "This username is already taken. Please choose another.",
+    EMAIL_TAKEN: "This email cannot be used because of an existing database restriction.",
+    REGISTRATION_UNAVAILABLE: "We could not create your account right now. Please try again.",
     INVALID_RECOVERY: "That reset link is invalid or has expired. Request a new one.",
     WEAK_PASSWORD: "Your password must contain 8 to 128 characters.",
     RECOVERY_UNAVAILABLE: "We couldn't send the reset link. Please try again.",
@@ -252,22 +249,6 @@ export const api = {
   requestRecovery(email: string, username?: string) {
     return post<{ accepted: boolean }>("/auth/recover", { email, username });
   },
-  startChildRegistration(username: string, guardianEmail: string) {
-    return post<{ request: string; continuationSecret: string }>(
-      "/auth/registration/start", { username, guardianEmail });
-  },
-  childRegistrationStatus(request: string, continuationSecret: string) {
-    return post<{ status: "pending" | "approved" | "claimed" | "declined" }>(
-      "/auth/registration/status", { request, continuationSecret });
-  },
-  finishChildRegistration(request: string, continuationSecret: string) {
-    return post<{ account: string; password: string }>(
-      "/auth/registration/finish", { request, continuationSecret });
-  },
-  approveGuardianDemo(token: string) {
-    return post<{ approved: boolean }>("/auth/registration/approve-demo", { token });
-  },
-
   resetPassword(token: string, password: string) {
     return post<{ account: string }>("/auth/reset", { token, password });
   },

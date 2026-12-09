@@ -25,8 +25,7 @@ import {
 } from "./api/client";
 
 type Screen = "auth" | "account-error" | "profile" | "activities" | "story" | "avatar";
-type AuthMode = "sign-in" | "register" | "recover" | "reset" | "guardian-approve";
-type RegisterStep = "email" | "username" | "pending" | "credentials";
+type AuthMode = "sign-in" | "register" | "recover" | "reset";
 type ProfileTab = "background" | "exploration" | "interests";
 
 const screen = ref<Screen>("auth");
@@ -42,11 +41,6 @@ const password = ref("");
 const confirmPassword = ref("");
 const resetToken = ref("");
 const authMode = ref<AuthMode>("sign-in");
-const registerStep = ref<RegisterStep>("email");
-const registrationRequest = ref("");
-const continuationSecret = ref("");
-const generatedStudentPassword = ref("");
-const guardianApprovalToken = ref("");
 const showDeleteAccount = ref(false);
 const deletePassword = ref("");
 const deleteConfirmation = ref("");
@@ -401,56 +395,9 @@ function passwordProblems(confirm: boolean): string[] {
   return problems;
 }
 
-async function startChildRegistration() {
-  await run(async () => {
-    const usernameIssues = usernameProblems();
-    const emailIssue = emailProblem(email.value);
-    if (emailIssue || usernameIssues.length) {
-      throw new ApiError("INVALID_REQUEST", 400, [emailIssue, ...usernameIssues].filter(Boolean).join(" "));
-    }
-    const created = await api.startChildRegistration(username.value.trim(), email.value.trim());
-    registrationRequest.value = created.request;
-    continuationSecret.value = created.continuationSecret;
-    registerStep.value = "pending";
-    message.value = "We sent your parent or guardian a registration request.";
-  });
-}
-
-async function checkChildApproval() {
-  await run(async () => {
-    const status = await api.childRegistrationStatus(registrationRequest.value, continuationSecret.value);
-    if (status.status !== "approved") {
-      message.value = status.status === "pending" ? "Still waiting for guardian approval." : "This request is no longer available.";
-      return;
-    }
-    const completed = await api.finishChildRegistration(registrationRequest.value, continuationSecret.value);
-    username.value = completed.account;
-    generatedStudentPassword.value = completed.password;
-    registerStep.value = "credentials";
-    message.value = "Your account is ready. Save these sign-in details before continuing.";
-  });
-}
-
-async function approveGuardianDemo() {
-  await run(async () => {
-    await api.approveGuardianDemo(guardianApprovalToken.value);
-    message.value = "Development email confirmation recorded. Return to the child's registration page.";
-    guardianApprovalToken.value = "";
-    const url = new URL(window.location.href);
-    url.searchParams.delete("guardianApproval");
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  });
-}
-
-async function copyStudentLogin() {
-  try { await navigator.clipboard.writeText(`${username.value} / ${generatedStudentPassword.value}`); }
-  catch { message.value = "Please write down your username and password."; }
-}
-
 function switchAuthMode(mode: AuthMode) {
   if (loading.value || authMode.value === mode) return;
   authMode.value = mode;
-  if (mode === "register") registerStep.value = "email";
   password.value = "";
   confirmPassword.value = "";
   error.value = "";
@@ -1027,14 +974,6 @@ function returnToMainPage() {
 }
 
 onMounted(() => {
-  const guardianToken = new URLSearchParams(window.location.search).get("guardianApproval");
-  if (guardianToken) {
-    guardianApprovalToken.value = guardianToken;
-    authMode.value = "guardian-approve";
-    screen.value = "auth";
-    initializing.value = false;
-    return;
-  }
   const reset = new URLSearchParams(window.location.search).get("reset");
   if (reset) {
     resetToken.value = reset;
@@ -1120,7 +1059,7 @@ onMounted(() => {
         </div>
       </section>
 
-      <!-- LOGIN / CHILD REGISTRATION -->
+      <!-- LOGIN / COURSE-PROJECT REGISTRATION -->
       <section v-else-if="screen === 'auth'" key="auth" class="welcome">
         <div class="welcome-copy"><h1>Explore <span>your interests.</span></h1></div>
         <div class="auth-card">
@@ -1137,40 +1076,23 @@ onMounted(() => {
             <button class="button button-primary" type="submit" :disabled="loading">Sign in</button>
             <button class="auth-link" type="button" @click="switchAuthMode('recover')">Forgot password?</button>
           </form>
-          <div v-else-if="authMode === 'register'" class="auth-form">
-            <template v-if="registerStep === 'email'">
-              <h2>Let's get started</h2>
-              <p>First, enter your parent or guardian's email address.</p>
-              <label for="parent-email">Parent or guardian email</label>
-              <input id="parent-email" v-model="email" type="email" autocomplete="email" required />
-              <button class="button button-primary" type="button" :disabled="loading" @click="() => { const problem = emailProblem(email); if (problem) { error = problem; } else { error = ''; registerStep = 'username'; } }">Next</button>
-            </template>
-            <template v-else-if="registerStep === 'username'">
-              <h2>Choose your student username</h2>
-              <p>This is what you'll use to sign in.</p>
-              <label for="student-username">Username</label>
-              <input id="student-username" v-model="username" autocomplete="username" required />
-              <button class="button button-primary" type="button" :disabled="loading" @click="startChildRegistration">Send approval request</button>
-              <button class="auth-link" type="button" @click="registerStep = 'email'">Back</button>
-            </template>
-            <template v-else-if="registerStep === 'pending'">
-              <h2>Waiting for your parent</h2>
-              <p>Ask your parent or guardian to check their inbox and review the request.</p>
-              <button class="button button-primary" type="button" :disabled="loading" @click="checkChildApproval">I've got approval — check again</button>
-            </template>
-            <template v-else>
-              <h2>Your student login</h2>
-              <p>Save these details. Your password is shown only now.</p>
-              <label>Username</label><p><strong>{{ username }}</strong></p>
-              <label>Suggested password</label><p><strong>{{ generatedStudentPassword }}</strong></p>
-              <button class="button button-light" type="button" @click="copyStudentLogin">Copy login details</button>
-              <button class="button button-primary" type="button" @click="enterAccount(username)">I've saved it — continue</button>
-            </template>
-          </div>
+          <form v-else-if="authMode === 'register'" class="auth-form" @submit.prevent="authenticate('register')">
+            <h2>Create your account</h2>
+            <p>Register to explore activities and stories.</p>
+            <label for="register-username">Username</label>
+            <input id="register-username" v-model="username" autocomplete="username" minlength="3" maxlength="32" required />
+            <label for="register-email">Your email</label>
+            <input id="register-email" v-model="email" type="email" autocomplete="email" required />
+            <label for="register-password">Password</label>
+            <input id="register-password" v-model="password" type="password" autocomplete="new-password" minlength="8" required />
+            <label for="register-confirm">Confirm password</label>
+            <input id="register-confirm" v-model="confirmPassword" type="password" autocomplete="new-password" minlength="8" required />
+            <button class="button button-primary" type="submit" :disabled="loading">Create account</button>
+          </form>
           <form v-else-if="authMode === 'recover'" class="auth-form" @submit.prevent="sendRecovery">
             <h2>Reset student password</h2>
             <label for="recover-user">Student username</label><input id="recover-user" v-model="username" autocomplete="username" required />
-            <label for="recover-email">Parent email</label><input id="recover-email" v-model="email" type="email" autocomplete="email" required />
+            <label for="recover-email">Account email</label><input id="recover-email" v-model="email" type="email" autocomplete="email" required />
             <button class="button button-primary" type="submit" :disabled="loading">Send reset link</button>
             <button class="auth-link" type="button" @click="switchAuthMode('sign-in')">Back to sign in</button>
           </form>
@@ -1181,11 +1103,6 @@ onMounted(() => {
             <button class="button button-primary" type="submit" :disabled="loading">Save new password</button>
             <button class="auth-link" type="button" @click="leaveReset">Back to sign in</button>
           </form>
-          <div v-else class="auth-form">
-            <h2>Guardian confirmation — development demo</h2>
-            <p>This email-confirmation demo is NOT verifiable parental consent and is disabled in production.</p>
-            <button class="button button-primary" type="button" :disabled="loading || !guardianApprovalToken" @click="approveGuardianDemo">Confirm for local demo</button>
-          </div>
           <MotionReveal :show="Boolean(error)"><div class="notification error" role="alert">{{ error }}</div></MotionReveal>
           <MotionReveal :show="Boolean(message)"><div class="notification success" role="status">{{ message }}</div></MotionReveal>
         </div>

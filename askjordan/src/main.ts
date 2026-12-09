@@ -11,7 +11,7 @@ import { createAccountDeletionHandler } from "./accountDeletionHttp.ts";
 import { createRecoveryHandler } from "./recoveryHttp.ts";
 import { createAvatarHandler } from "./avatarHttp.ts";
 import { ApplicationRequestGate } from "./applicationRequestGate.ts";
-import { createChildRegistrationHandler } from "./childRegistrationHttp.ts";
+import { createOpenRegistrationHandler } from "./openRegistrationHttp.ts";
 import { createInterestSuggestionHttpHandler } from "./interestSuggestionHttp.ts";
 
 const application = assembleApplication();
@@ -37,7 +37,7 @@ const progressiveHttp = createProgressiveHttpHandler(application, db, persistenc
 const interestSuggestions = createInterestSuggestionHttpHandler(application, db, persistence);
 const deleteAccount = createAccountDeletionHandler(application, db, persistence);
 const recovery = createRecoveryHandler(db);
-const childRegistration = createChildRegistrationHandler(db);
+const openRegistration = createOpenRegistrationHandler(db);
 const avatar = createAvatarHandler(db);
 const requests = new ApplicationRequestGate();
 
@@ -62,13 +62,13 @@ async function api(request: Request): Promise<Response> {
   const path = new URL(request.url).pathname;
   const isDeletion = path === "/api/account/delete";
   const isRecovery = path === "/api/auth/recover" || path === "/api/auth/reset";
-  const isChildRegistration = path.startsWith("/api/auth/registration/");
-  if (path === "/api/auth/register") {
-    return Response.json({ error: "REGISTRATION_REQUIRES_GUARDIAN" }, { status: 403 });
+  if (path === "/api/auth/register") return openRegistration(request);
+  // This course-project deployment does not expose the unfinished guardian flow.
+  if (path.startsWith("/api/auth/registration/")) {
+    return Response.json({ error: "NOT_FOUND" }, { status: 404 });
   }
   const isAvatar = path.startsWith("/api/avatar/");
 
-  if (isChildRegistration) return childRegistration(request);
 
   return requests.run(
     () => isDeletion
