@@ -1147,6 +1147,9 @@ onMounted(() => {
         key="profile"
         class="profile-page"
       >
+        <button v-if="profile" class="button button-light back-button" type="button" aria-label="Back" title="Back" :disabled="navigationBusy" @click="cancelProfile">
+          <AppIcon name="arrow-left" />
+        </button>
         <h1>Profile</h1>
 
         <div class="profile-workspace">
