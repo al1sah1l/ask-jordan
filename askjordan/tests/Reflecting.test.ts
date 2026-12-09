@@ -4,7 +4,7 @@ import { MongoClient } from "mongodb";
 import { ReflectingConcept, EditAmbiguousPage, ReadAmbiguousPage, SaveInvalidImage, SaveNoEntry, SaveTextTooLong, SaveTooManyImages, SaveImageTooLarge, ReflectionUnavailable } from "../src/concepts/Reflecting.ts";
 import { insertBeforePngEnd, pngChunk } from "./image-fixtures.ts";
 import type { Db } from "mongodb";
-import { openTestDb, type TestDb } from "./test-db.ts";
+import { mongodbUrl, openTestDb, type TestDb } from "./test-db.ts";
 let database: TestDb;
 let concept: ReflectingConcept;
 let png: string;
@@ -85,7 +85,7 @@ test("concurrent replacements keep one stable page and one complete accepted val
 
 test("storage failure returns unavailable rather than absent, and previous bytes recover", async () => {
   await concept.save({ ...scope, text: "saved before outage", images: [png] });
-  const disconnected = new MongoClient(process.env.MONGODB_URL!, { serverSelectionTimeoutMS: 25 });
+  const disconnected = new MongoClient(mongodbUrl(), { serverSelectionTimeoutMS: 25 });
   const unavailable = new ReflectingConcept(disconnected.db(database.db.databaseName));
   await disconnected.close();
   await expect(unavailable.get(scope)).rejects.toBeInstanceOf(ReflectionUnavailable);

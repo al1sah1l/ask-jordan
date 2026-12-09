@@ -4,14 +4,17 @@ Sessions connect an accepted account to an opaque session. Later requests carry
 that session, and `current` turns it back into the account Authenticating
 returned, so a caller cannot choose which user they are.
 
-[Registering creates an account from a username, email, and password and starts a session](reaction:Sessions.EnteringApplication.Register)
-for it, and [signing in checks the username and password and starts a new session](reaction:Sessions.EnteringApplication.SignIn).
-In both cases the session's user is the account that came back from
-Authenticating. A forgotten password is replaced through a recovery link, which
-is not one of these session routes.
+Registration is handled by the host's `/api/auth/register` route. A guardian
+supplies a contact email and student username; the host generates a password,
+creates the account, and starts its session. This prototype does not verify
+guardian email ownership or consent.
+
+[Signing in checks the username and password and starts a new session](reaction:Sessions.EnteringApplication.SignIn).
+The session's user is the account that came back from Authenticating. A
+forgotten password is replaced through a recovery link, which is not one of
+these session routes.
 
 ```endpoints
-Sessions.EnteringApplication.Register at /auth/register
 Sessions.EnteringApplication.SignIn at /auth/sign-in
 ```
 

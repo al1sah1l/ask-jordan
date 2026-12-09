@@ -5,6 +5,11 @@
     "askjordan"
   ],
   "scripts": {
+    "dev": "bun run --cwd askjordan dev",
+    "preview": "bun run --cwd askjordan preview",
+    "check": "bun run --cwd askjordan check",
+    "check:design": "bun run --cwd askjordan check:design",
+    "test": "bun test ./askjordan/tests",
     "build": "bun run --cwd askjordan build",
     "start": "bun run --cwd askjordan start"
   }

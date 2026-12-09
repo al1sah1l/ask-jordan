@@ -1,7 +1,7 @@
 import { seedTestAccount } from "./helpers/auth-fixture.ts";
 /**
- * Email sign-in recovery through the HTTP handler. The mailer is replaced so
- * the test can read the link without sending email.
+ * Password recovery through the HTTP handler. Tests capture links at the
+ * mailer or Resend HTTP boundary without sending real email.
  */
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { createGateway } from "@mit-sdg/sync-engine/boundary";
@@ -90,4 +90,74 @@ test("a malformed email and a foreign origin are refused", async () => {
 
   const foreign = await post("/auth/recover", { email: EMAIL }, "http://evil.example");
   expect(foreign.status).toBe(403);
+});
+
+test("production recovery emails a usable link for the selected student sharing a guardian email", async () => {
+  await seedTestAccount(testDb.db, USERNAME, PASSWORD, EMAIL);
+  await seedTestAccount(testDb.db, "sibling", PASSWORD, EMAIL);
+
+  const previousEnv = { ...process.env };
+  const previousFetch = globalThis.fetch;
+  const messages: { from: string; to: string[]; subject: string; text: string }[] = [];
+  const origin = "https://ask-jordan.mit-sdg.dev";
+  try {
+    process.env.NODE_ENV = "production";
+    process.env.PUBLIC_ORIGIN = origin;
+    process.env.RESEND_API_KEY = "test-resend-key";
+    process.env.RESEND_FROM = "Ask Jordan <support@askjordan.me>";
+    globalThis.fetch = (async (url, init) => {
+      expect(url).toBe("https://api.resend.com/emails");
+      expect(init?.method).toBe("POST");
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-resend-key");
+      expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json");
+      messages.push(JSON.parse(init?.body as string));
+      return Response.json({ id: "test-email" });
+    }) as typeof fetch;
+    // Use the production mailer; only the external Resend HTTP call is replaced.
+    const recovery = createRecoveryHandler(testDb.db);
+    const request = (path: string, body: object) => recovery(new Request(`${origin}/api/auth/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: origin },
+      body: JSON.stringify(body),
+    }));
+
+    for (const input of [{ email: EMAIL }, { email: EMAIL, username: "missing" }]) {
+      expect(await (await request("recover", input)).json()).toEqual({ accepted: true });
+    }
+    expect(messages).toHaveLength(0);
+
+    const response = await request("recover", { email: " Sam@Example.com ", username: USERNAME });
+    expect(response.status).toBe(200);
+    const accepted = await response.json();
+    expect(accepted).toEqual({ accepted: true });
+    expect(messages).toHaveLength(1);
+    const message = messages[0]!;
+    expect(message.from).toBe("Ask Jordan <support@askjordan.me>");
+    expect(message.to).toEqual([EMAIL]);
+    expect(message.subject).toBe("Reset your Ask Jordan password");
+    expect(message.text).toContain("It expires in 5 minutes and works once.");
+    const link = new URL(message.text.split("\n").find(line => line.startsWith("https://"))!);
+    expect(link.origin).toBe(origin);
+    expect(link.pathname).toBe("/");
+    const token = link.searchParams.get("reset");
+    expect(token).toBeTruthy();
+    expect(JSON.stringify(accepted).includes(token!)).toBe(false);
+
+    const reset = await request("reset", { token, password: "fresh-password" });
+    expect(reset.status).toBe(200);
+    expect(await reset.json()).toEqual({ account: USERNAME });
+    expect(reset.headers.get("set-cookie")).toContain("__Host-ask-jordan-session=");
+    expect((await post("/auth/sign-in", { username: USERNAME, password: PASSWORD })).status).toBe(401);
+    expect((await post("/auth/sign-in", { username: USERNAME, password: "fresh-password" })).status).toBe(200);
+    expect((await post("/auth/sign-in", { username: "sibling", password: PASSWORD })).status).toBe(200);
+    const reused = await request("reset", { token, password: "another-password" });
+    expect(reused.status).toBe(400);
+    expect(await reused.json()).toEqual({ error: "INVALID_RECOVERY" });
+  } finally {
+    globalThis.fetch = previousFetch;
+    for (const key of ["NODE_ENV", "PUBLIC_ORIGIN", "RESEND_API_KEY", "RESEND_FROM"]) {
+      if (previousEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = previousEnv[key];
+    }
+  }
 });

@@ -8,7 +8,7 @@ export interface TestDb {
 }
 
 /** Bun loads `.env` from the shell's directory. Tests also run from the repo root, so look beside this package. */
-function mongodbUrl(): string {
+export function mongodbUrl(): string {
   if (process.env.MONGODB_URL) return process.env.MONGODB_URL;
   try {
     const envFile = readFileSync(join(import.meta.dir, "../.env"), "utf8");

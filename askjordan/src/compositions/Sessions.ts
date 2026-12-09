@@ -2,8 +2,8 @@
 /**
  * Signing in, signing out, and resolving the current user.
  *
- * Child account registration is handled separately by
- * ChildRegistration after guardian approval.
+ * Guardian-led prototype registration is handled separately by the host's
+ * open-registration handler, without email or consent verification.
  *
  * Authenticating verifies credentials.
  * Sessioning manages the user's session.

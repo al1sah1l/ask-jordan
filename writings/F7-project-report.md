@@ -1,37 +1,102 @@
-# Project report
+# Project Report: Ask Jordan
 
-We built Ask Jordan for middle school students who want to try an activity they haven’t done before. A student picks an activity and works through a story one chapter at a time. Each chapter gives them two decisions to make, a small challenge to try, and space to write about how it went. The challenges build on each other. If the model fails to generate a chapter, we use one we’ve already prepared so the student can keep going.
+## Problem and Motivation
 
-The exploration map gives students a place to find an activity they saved, pick up a story where they left off, or look back at what they finished. We built the map as a view over the profile, story, and completion records. When a student marks an exploration complete, the map reads that same record.
+Middle school students are often limited in their exposure to new activities by their immediate environment, school offerings, and social circles. Even when information about an activity is accessible, it can be difficult to determine whether they would enjoy it without experiencing it themselves.
+
+We built Ask Jordan to help students discover unfamiliar interests through personalized storytelling, practical challenges, and reflection. Rather than evaluating students' abilities or recommending what they should pursue, we give them the tools to explore activities and form their own opinions.
+
+## Final Product
 
 [Open Ask Jordan](https://ask-jordan.mit-sdg.dev/)
 
-## Design changes
+Students create a profile, browse a catalog of activities, and receive personalized suggestions based on their interests and profile information.
 
-In F3, a story ended after three chapters, and the student wrote a reflection at the end. That worked while every story had a fixed ending. Once we added a reflection to each chapter, we had to work out what should happen when someone saved their third reflection. They’d done enough to finish the exploration, but they might still want to see chapter four. We now let the student make that call. Saving a reflection opens the next chapter. Once they’ve written three reflections, they can mark the exploration complete or keep going for as many chapters as they want.
+Each activity is explored through an interactive story. Every chapter introduces educational material, presents two decisions with consequences, and ends with a practical challenge and reflection. The challenges progressively build on one another. After three chapters, students can complete the exploration or continue for as many chapters as they want.
 
-We use the interests a student has saved and what they wrote in *About you* to suggest other activities. `InterestGeneration` keeps track of what we suggested and whether the student dismissed it. If they accept, we save the activity to their profile the same way we would if they clicked *Interested* in the catalog. We also had to decide what to show if the model was down. In that case, we look for a catalog match in their *About you* text. If nothing matches, *Get suggestions* comes back empty. We didn’t want to pick an activity at random and leave the student wondering what in their profile made us suggest it.
+Completing an exploration unlocks an activity-specific avatar item. The exploration map allows students to revisit saved activities, resume unfinished stories, and review completed explorations.
 
-At alpha, a student could finish a whole exploration, go back to their avatar, and still have nothing new to wear. We’d written the `grant` action, but nothing called it. Completing an exploration now calls `grant` with the activity the student finished. A new account starts with all activity-specific pieces locked. As students unlock pieces, they can equip one item in each category: a companion, a top, glasses, a hat, and a prop.
+## Design Evolution and Implementation
 
-## Registration
+### Progressive Storytelling
 
-Our original plan was for a parent or guardian to enter their email address and follow a link to approve the child’s account. We got Resend to deliver the email in local testing. We didn’t get the full flow working in production. We still needed to configure delivery, issue secure verification tokens, and keep track of accounts waiting for approval, including what to do when an email never arrived or a link expired.
+Our initial design consisted of three-chapter stories with a single reflection at the end. This limited how deeply students could explore an activity and disconnected reflection from individual challenges.
 
-There was also a question the email itself couldn’t settle. Someone could open the link and approve the account, and all we’d know for sure was that they had access to that inbox. We’d still need a way to establish that they were the child’s parent or guardian.
+We introduced a reflection after each chapter and separated saving a reflection from completing an exploration. Saving a reflection unlocks the next chapter, while completing an exploration becomes an explicit choice after three reflections.
 
-Since we were testing with adults and had limited time, we simplified sign-up for the prototype. The form asks for a guardian’s email address and a username for the child, then gives the person signing up a generated password. It accepts the address without verifying it. Before using Ask Jordan with middle school students, we’d need to finish the registration flow and work out how to obtain and keep a record of guardian consent.
+This gives students control over the depth of their exploration rather than having the application decide when they have learned enough.
 
-## User tests
+To ensure reliability, we use prepared chapters as a fallback when model generation fails, allowing students to continue their exploration without interruption.
 
-We tested with R and C, both adults. Each created an account, filled out a profile, and worked through an exploration. Both liked being able to wear something on their avatar that they’d earned by finishing an activity. The individual study reports and our summary of lessons have the full notes.
+### Personalized Suggestions
 
-Neither R nor C could tell how to leave the profile page. We’d made the Ask Jordan logo in the corner take students back to the activities, but neither tester thought to click it. R asked for an *Activities* button in the top bar. C had already used the back arrow to leave a story, which gave us a control we could reuse on the profile.
+Activity suggestions are based on students' saved interests and their *About you* responses. `InterestGeneration` tracks previous suggestions and dismissals. Accepted suggestions are saved to the student's profile through the same mechanism used when selecting activities from the catalog.
 
-We added the arrow to the profile page once a student has a saved profile. It works the same way as *Cancel*. If a student opens their profile halfway through a story, edits their name, then clicks back, they return to the story and keep their old name. The same applies to edits in *About you*. If they came from the activity list, the arrow takes them back there. On their first visit, they leave the page by saving their profile.
+If the model is unavailable, the application searches for catalog matches in the student's profile. If no match exists, it returns no suggestions. We deliberately avoid random recommendations, as these would undermine the purpose of personalization.
 
-C looked through all eight activities and only wanted to save Music Production. She’d found the *Interested* button and used it. What she couldn’t find was a second activity she wanted to try. She also paused during sign-up to ask a parent which email address to enter. Making the field optional would have made that step easier for our adult testers, but it would have left the consent question open. We kept the guardian email field in the prototype.
+### Exploration Tracking and Rewards
 
-## Limitations
+The exploration map is implemented as a view over existing profile, story, and completion records. Rather than maintaining a separate representation of student progress, it reads directly from the records updated during exploration.
 
-R and C both saved reflections, marked an exploration complete, found it on the map, and wore the piece they’d unlocked. We’ve only seen two adults do that. Once we have a way to verify guardian consent, we’d like to watch middle school students choose from the catalog and try the challenges themselves. In particular, we’d like to see what they choose to do after their third reflection, when they can finish the activity or open another chapter.
+At alpha, students could complete an exploration without receiving an avatar reward. Although the `grant` action had been implemented, it was not connected to exploration completion.
+
+We resolved this by triggering `grant` whenever a student completes an activity. Students start with activity-specific items locked and progressively unlock companions, tops, glasses, hats, and props.
+
+Regular team meetings and discussions with our TA helped us identify these integration gaps, refine concept behavior, and prioritize the core user experience.
+
+## Registration and Guardian Consent
+
+Our original registration design required a parent or guardian to approve their child's account through an email verification link.
+
+Although we successfully delivered emails using Resend during local testing, we did not complete the production verification flow. Remaining challenges included secure verification tokens, pending account states, expired links, and failed email delivery.
+
+More fundamentally, access to an email inbox does not establish whether someone is the child's parent or guardian.
+
+Given our limited development time and the fact that we were testing with adults, we simplified registration for the prototype. The form collects a guardian's email address and a username, then generates a password without verifying the email.
+
+A complete guardian verification and consent process remains a prerequisite for deploying Ask Jordan to middle school students.
+
+## User Testing and Improvements
+
+We conducted usability studies with two adult participants, R and C. Both created accounts, completed profiles, worked through explorations, and customized their avatars. The sessions revealed several issues that we had overlooked during internal testing.
+
+After user testing, we implemented a profile navigation fix and improved the registration screen's credential-copying instructions. The navigation fix directly addressed participant feedback; the registration change was an additional usability refinement made after the sessions.
+
+### Navigation
+
+Neither participant knew how to leave the profile page. We had assumed that clicking the Ask Jordan logo to return to activities would be intuitive.
+
+R suggested an explicit *Activities* button, while C had successfully used the back arrow within a story. After testing, we added the same back arrow to the profile page for students with a saved profile, making the way back visible and consistent with story navigation.
+
+The arrow now discards unsaved profile changes and returns students to their previous page, preserving their exploration progress.
+
+### Avatar Customization
+
+Both participants responded positively to wearing items they had earned through exploration.
+
+This highlighted the potential value of avatar rewards beyond visual customization: they give students a tangible representation of their progress and an additional incentive to explore activities.
+
+### Activity Selection
+
+C browsed all eight activities but only expressed interest in Music Production. She understood how to save activities; the issue was the limited selection of activities she wanted to explore.
+
+This highlighted that an intuitive discovery interface is insufficient without a relevant and sufficiently diverse activity catalog.
+
+### Registration
+
+C paused during registration to ask a parent which email address to enter. While making the field optional would reduce friction, it would leave the consent question unresolved. We therefore retained the guardian email requirement.
+
+After testing, we also renamed *Copy login details* to *Copy username and password*. The copied text now labels the student username and password on separate lines, and the confirmation explicitly tells users to save them in a private, secure place. This clarifies what the button copies and how to keep the generated credentials for future logins.
+
+## Limitations and Future Work
+
+Both participants successfully completed the core user journey, from registration and exploration to reflection and avatar customization. However, testing with two adults does not establish whether Ask Jordan achieves its intended educational outcomes for middle school students.
+
+Once guardian consent is properly implemented, our priorities are to:
+
+- Expand the activity catalog and evaluate the relevance of personalized suggestions.
+- Investigate whether students complete practical challenges outside the application.
+- Observe whether students continue exploring after their third reflection.
+- Evaluate how avatar rewards influence motivation.
+
+Ultimately, the success of Ask Jordan should be measured not by the number of completed stories or unlocked avatar items, but by whether students discover and pursue interests they might not otherwise have considered.

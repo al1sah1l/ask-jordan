@@ -12,7 +12,7 @@ import { ApplicationPersistence } from "../src/persistence.ts";
 import { seedCatalog } from "../src/catalog.ts";
 import { policy } from "../src/http.ts";
 import { insertBeforePngEnd, pngChunk } from "./image-fixtures.ts";
-import { openTestDb, type TestDb } from "./test-db.ts";
+import { mongodbUrl, openTestDb, type TestDb } from "./test-db.ts";
 let database: TestDb;
 let app: ReturnType<typeof assembleApplication>;
 let handle: ReturnType<typeof createHttpHandler>;
@@ -130,7 +130,7 @@ test("missing durable store returns opaque internal failure, and work remains re
   await post("/stories/reflection/save", { story: scope.story, text: "saved", images: [png] }, cookie);
   const persistence = new ApplicationPersistence(database.db);
   await persistence.save(app);
-  const closedClient = new MongoClient(process.env.MONGODB_URL!);
+  const closedClient = new MongoClient(mongodbUrl());
   const closedDb = closedClient.db(database.db.databaseName);
   await closedClient.close();
   app = assembleApplication(database.db, undefined, { Reflecting: new ReflectingConcept(closedDb) });

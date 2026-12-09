@@ -6,7 +6,7 @@ Establish an account using a unique student username and a password, while allow
 
 ## Principle
 
-A user account has a unique username and a guardian email. Multiple accounts may share the same email. The password is stored only as a salted verifier. A username and the correct password authenticate the account, while incorrect credentials are refused. A single-use recovery token may change the password, after which the previous password no longer authenticates. The application workflow is responsible for obtaining guardian approval before creating a child account.
+A user account has a unique username and a guardian email. Multiple accounts may share the same email. The password is stored only as a salted verifier. A username and the correct password authenticate the account, while incorrect credentials are refused. A single-use recovery token may change the password, after which the previous password no longer authenticates. The prototype's registration workflow collects guardian contact information without verifying email ownership or consent.
 
 ## Types
 
@@ -59,7 +59,7 @@ authenticate (username: String, password: String) : returns (account: Account)
   then
     returns account
 
-requestRecovery (email: String, username: String) : returns (token: String)
+requestRecovery (email: String, username?: String) : returns (token: String)
   where email is not a valid email address
   then
     refuses INVALID_EMAIL "Enter a valid email address."

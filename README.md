@@ -10,7 +10,16 @@ Our goal is not to assess students' abilities or recommend a single career path.
 
 ## F7: Project report
 
+**Public URL:** [https://ask-jordan.mit-sdg.dev/](https://ask-jordan.mit-sdg.dev/)
+
 [Project report](writings/F7-project-report.md)
+
+### Changes implemented:
+
+- Guardian-led registration with generated, copyable student credentials (no email verification in this prototype).
+- Multiple students can share a guardian email; password recovery uses the student username.
+- Profile back button returns to activities or the current story.
+- Updated registration tests, user-testing lessons, and final project report.
 
 ## F6: User Testing
 
@@ -20,10 +29,9 @@ Our goal is not to assess students' abilities or recommend a single career path.
 
 [Summary of Lessons](./usertesting/summaryoflessons.md)
 
-
 ### An Aside About User Testing Recordings
-Due to technological challenges when screen recording, the user testing recordings have no audio from the testers themselves, but has video of both the proctor and the testers, as well as audio of the proctor.
 
+Due to technical challenges when screen recording, the user testing recordings have no audio from the testers themselves, but has video of both the proctor and the testers, as well as audio of the proctor.
 
 ## F5: Beta Checkpoint
 

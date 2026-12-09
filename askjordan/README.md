@@ -10,11 +10,13 @@ Run `bun run dev` to start MongoDB, the backend, and the frontend together. To r
 
 The development frontend redirects `localhost:8080` to `127.0.0.1:8080` so the browser origin matches `PUBLIC_ORIGIN`. Some browsers reject secure cookies over HTTP. To support local testing, the frontend uses a loopback-only HTTP proxy that translates between a local session cookie and the backend’s secure cookie name. The local cookie uses `HttpOnly` and `SameSite=Strict`. In production, serve the backend over HTTPS and set `PUBLIC_ORIGIN` to the origin students will visit. The production backend issues `Secure` cookies with the `__Host-` prefix.
 
+To try the production build locally, run `bun run preview` and open the same address, `http://127.0.0.1:8080`. It uses the local session proxy so registration and sign-in also work over HTTP. Stop the development servers before starting preview. `bun run up` is an alias for `bun run dev`; `bun run down` stops MongoDB, and `bun run logs` shows its logs. Application logs appear in the terminal running dev or preview.
+
 ## Accounts and profiles
 
-Create an account on your first visit. The app has no default account. Choose a username of 3–32 characters using letters, numbers, underscores, or hyphens. Registration also requires an email address and a password of 8–128 characters. Use your username and password to sign in.
+Create an account on your first visit. The app has no default account. A parent or guardian supplies a contact email and chooses a student username of 3–32 characters using letters, numbers, underscores, or hyphens. The app generates the student's password and displays copyable credentials. Save them before continuing, then use the student username and generated password to sign in. Several students can share a guardian email. This course prototype does not verify email ownership or guardian consent.
 
-The app uses your email address only for password resets. When `RESEND_API_KEY` and `RESEND_FROM` are configured, **Forgot password** emails you a one-time reset link. Without those settings, local development prints the link in the backend log.
+The app uses the guardian email address only for password resets. Enter the student username and guardian email in **Forgot password** to select the right account. When `RESEND_API_KEY` and `RESEND_FROM` are configured, it emails a one-time reset link. Without those settings, local development prints the link in the backend log.
 
 After signing in, enter a display name and, if you like, a short description. You might mention what interests you, what you’ve already tried, or what materials you have available. You can edit these details under **Profile** or cancel your changes before saving. Each new story uses the description you last saved. An existing story keeps the description it started with, even after you edit your profile or the server restores the story.
 
@@ -89,7 +91,7 @@ During deletion, the host temporarily blocks new API requests and waits for in-f
 
 ## Validation
 
-With MongoDB running and `MONGODB_URL` set, run `bun test` and `bun run check`. The tests use isolated temporary MongoDB databases. `bun run check` checks source agreement, validates generated artifacts, and runs TypeScript checks. Use `bun run check:design` to validate all authored contracts.
+With MongoDB running and `MONGODB_URL` set, run `bun test` and `bun run check`. The tests use isolated temporary MongoDB databases. `bun run check` checks source agreement, validates generated artifacts, and runs backend and frontend TypeScript checks. Use `bun run check:design` to validate all active authored contracts. The unimplemented guardian-verification proposal is retained under `design/drafts/`, outside the active contracts.
 
 To check the frontend production build without writing build output, run the installed Vite API directly.
 

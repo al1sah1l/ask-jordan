@@ -1,4 +1,4 @@
-import type { Plugin, ProxyOptions } from "vite";
+import type { Plugin, ProxyOptions, ViteDevServer } from "vite";
 
 const SESSION = "__Host-ask-jordan-session";
 const LOCAL_SESSION = "ask-jordan-local-session";
@@ -41,14 +41,16 @@ export function localSessionProxy(): ProxyOptions {
 }
 
 export function canonicalLocalOrigin(): Plugin {
+  const redirect = (server: Pick<ViteDevServer, "middlewares">) => {
+    server.middlewares.use((request, response, next) => {
+      if (request.headers.host !== "localhost:8080") return next();
+      response.writeHead(307, { Location: `http://127.0.0.1:8080${request.url ?? "/"}` });
+      response.end();
+    });
+  };
   return {
     name: "canonical-local-origin",
-    configureServer(server) {
-      server.middlewares.use((request, response, next) => {
-        if (request.headers.host !== "localhost:8080") return next();
-        response.writeHead(307, { Location: `http://127.0.0.1:8080${request.url ?? "/"}` });
-        response.end();
-      });
-    },
+    configureServer: redirect,
+    configurePreviewServer: redirect,
   };
 }

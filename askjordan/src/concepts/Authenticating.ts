@@ -291,10 +291,23 @@ export class AuthenticatingConcept {
 
     const passwordVerifier = await Bun.password.hash(password);
 
-    await this.accounts.updateOne(
+    // Claim the token atomically after validating the password. Two requests
+    // may read the same token while hashing, but only one may replace credentials.
+    const consumed = await this.recoveries.deleteOne({
+      _id: found._id,
+      expiresAt: { $gt: this.clock() },
+    });
+    if (consumed.deletedCount !== 1) {
+      throw new InvalidRecovery("That reset link is invalid or has expired.");
+    }
+
+    const updated = await this.accounts.updateOne(
       { _id: found.account },
       { $set: { passwordVerifier } },
     );
+    if (updated.matchedCount !== 1) {
+      throw new InvalidRecovery("That reset link is invalid or has expired.");
+    }
 
     await this.recoveries.deleteMany({
       account: found.account,

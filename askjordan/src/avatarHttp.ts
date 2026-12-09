@@ -76,9 +76,9 @@ export function createAvatarHandler(database: Db) {
 
     const path = new URL(request.url).pathname;
     try {
-      if (path === "/api/avatar/wardrobe") return wardrobe(avatars, user);
-      if (path === "/api/avatar/equip") return equip(avatars, user, input);
-      if (path === "/api/avatar/clear") return clear(avatars, user, input);
+      if (path === "/api/avatar/wardrobe") return await wardrobe(avatars, user);
+      if (path === "/api/avatar/equip") return await equip(avatars, user, input);
+      if (path === "/api/avatar/clear") return await clear(avatars, user, input);
       return json({ error: "NOT_FOUND" }, 404);
     } catch (error) {
       if (error instanceof NotHolding) return json({ error: "NOT_HOLDING" }, 400);

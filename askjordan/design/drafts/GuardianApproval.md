@@ -1,6 +1,9 @@
 
 # GuardianApproval
 
+Draft proposal, not an active contract. The deployed course prototype collects
+guardian contact information without implementing this verification workflow.
+
 ## Purpose
 
 Require verified guardian approval before activating a child's account,
