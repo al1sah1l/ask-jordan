@@ -1,12 +1,33 @@
 import type { Db } from "mongodb";
-import { AuthenticatingConcept, UsernameTaken } from "./concepts/Authenticating.ts";
-import { GuardianApprovalConcept, InvalidApproval, InvalidRegistration, ApprovalPending, ApprovalUnavailable } from "./concepts/GuardianApproval.ts";
+import { AuthenticatingConcept, UsernameTaken, EmailTaken } from "./concepts/Authenticating.ts";
+import {
+  GuardianApprovalConcept,
+  InvalidApproval,
+  InvalidRegistration,
+  ApprovalPending,
+  ApprovalUnavailable,
+  normalizedGuardianEmail,
+} from "./concepts/GuardianApproval.ts";
 import { SessioningConcept } from "./concepts/Sessioning.ts";
 import { sendGuardianEmail } from "./guardianMail.ts";
 
 const BASE = "/api/auth/registration";
 const ORIGIN = () => (process.env.PUBLIC_ORIGIN ?? "http://127.0.0.1:8080").replace(/\/$/, "");
 const COOKIE = "__Host-ask-jordan-session";
+
+/** Deployed demo is for a team-controlled test address, not COPPA parental consent. */
+function testEmail(): string | null {
+  return normalizedGuardianEmail(process.env.DEMO_GUARDIAN_EMAIL ?? "");
+}
+
+function deployedDemoEnabled(): boolean {
+  return process.env.DEMO_REGISTRATION_ENABLED === "true" && testEmail() !== null;
+}
+
+function productionDemoAllowed(): boolean {
+  return process.env.NODE_ENV === "production" && deployedDemoEnabled();
+}
+
 const WORDS = [
   "apple", "beach", "berry", "bird", "blue", "boat", "book", "bunny",
   "candy", "cat", "cloud", "comet", "coral", "dance", "daisy", "dream",
@@ -18,9 +39,7 @@ const WORDS = [
   "robot", "rocket", "rose", "snow", "spark", "star", "sunny", "tiger",
 ] as const;
 
-/** Five random choices from 64 words plus eight random decimal digits. */
 function generatedPassword(): string {
-  // This code avoids modulo bias by using one cryptographic random byte per 64-word choice.
   const bytes = crypto.getRandomValues(new Uint8Array(9));
   const words = Array.from(bytes.subarray(0, 5), byte => WORDS[byte & 63]);
   const numeric = Array.from(bytes.subarray(5, 9), byte => (byte % 100).toString().padStart(2, "0")).join("");
@@ -58,13 +77,12 @@ export function createChildRegistrationHandler(
   return async function childRegistration(req: Request): Promise<Response> {
     if (req.method !== "POST") return result({ error: "METHOD_NOT_ALLOWED" }, 405);
     if (req.headers.get("origin") !== ORIGIN()) return result({ error: "FORBIDDEN" }, 403);
-    // Development-only registration. Do not enable publicly without VPC.
-    if (process.env.NODE_ENV === "production") {
-      return result(
-        { error: "GUARDIAN_VERIFICATION_NOT_CONFIGURED" },
-        503,
-      );
+
+    // Demo is blocked on ordinary production deployments.
+    if (process.env.NODE_ENV === "production" && !productionDemoAllowed()) {
+      return result({ error: "GUARDIAN_VERIFICATION_NOT_CONFIGURED" }, 503);
     }
+
     const path = new URL(req.url).pathname;
     let data: Record<string, unknown>;
     try { data = await inputJson(req); }
@@ -75,8 +93,8 @@ export function createChildRegistrationHandler(
         if (typeof data.username !== "string" || typeof data.guardianEmail !== "string") {
           return result({ error: "INVALID_REQUEST" }, 400);
         }
-        // In production, refuse this mock flow until VPC is integrated.
-        if (process.env.NODE_ENV === "production") {
+        const email = normalizedGuardianEmail(data.guardianEmail);
+        if (process.env.NODE_ENV === "production" && email !== testEmail()) {
           return result({ error: "GUARDIAN_VERIFICATION_NOT_CONFIGURED" }, 503);
         }
         const continuationSecret = secret();
@@ -86,7 +104,6 @@ export function createChildRegistrationHandler(
           continuationSecret, guardianToken,
         });
         const link = `${ORIGIN()}/?guardianApproval=${encodeURIComponent(guardianToken)}`;
-        // Note: a delivery failure should never be logged with the token in production.
         try { await mail(data.guardianEmail.trim().toLowerCase(), link); }
         catch { return result({ error: "EMAIL_UNAVAILABLE" }, 503); }
         return result({ request, continuationSecret });
@@ -107,6 +124,10 @@ export function createChildRegistrationHandler(
           return result({ error: "INVALID_REQUEST" }, 400);
         }
         const registration = await approvals.claimApproval({ request: data.request, continuationSecret: data.continuationSecret });
+        if (process.env.NODE_ENV === "production" && registration.guardianEmail !== testEmail()) {
+          await approvals.releaseFailedClaim(data.request);
+          return result({ error: "APPROVAL_UNAVAILABLE" }, 409);
+        }
         const password = generatedPassword();
         try {
           await auth.register({ username: registration.username, email: registration.guardianEmail, password });
@@ -119,7 +140,10 @@ export function createChildRegistrationHandler(
             await approvals.releaseFailedClaim(data.request);
             return result({ error: "USERNAME_TAKEN" }, 409);
           }
-          // A failed finalization may require an operator to reconcile the account and request.
+          if (error instanceof EmailTaken) {
+            await approvals.releaseFailedClaim(data.request);
+            return result({ error: "REGISTRATION_UNAVAILABLE" }, 503);
+          }
           console.error("Child registration finalization failed.", error);
           return result({ error: "REGISTRATION_UNAVAILABLE" }, 503);
         }
