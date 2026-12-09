@@ -238,8 +238,8 @@ export const api = {
   deleteAccount(password: string, confirmation: string) {
     return post<{ deleted: boolean }>("/account/delete", { password, confirmation });
   },
-  register(username: string, email: string, password: string) {
-    return post<{ account: string }>("/auth/register", { username, email, password });
+  register(username: string, guardianEmail: string) {
+    return post<{ account: string; password: string }>("/auth/register", { username, guardianEmail });
   },
 
   signIn(username: string, password: string) {

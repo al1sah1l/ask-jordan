@@ -22,38 +22,39 @@ function post(input: object, requestOrigin = origin) {
   }));
 }
 
-test("any adult evaluator can register, gets a session, and can log in", async () => {
+test("guardian email and student username create a generated password without email verification", async () => {
   const previous = process.env.NODE_ENV;
   process.env.NODE_ENV = "production";
   try {
-    for (const username of ["student001", "professor002"]) {
-      const password = `long-password-for-${username}`;
-      const response = await post({ username, email: `${username}@example.com`, password });
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ account: username });
-      expect(response.headers.get("set-cookie")).toContain("__Host-ask-jordan-session=");
-      expect(await new AuthenticatingConcept(testDb.db).authenticate({ username, password }))
-        .toEqual({ account: username });
-    }
+    const response = await post({ username: "kid001", guardianEmail: "Parent@Example.com" });
+    expect(response.status).toBe(200);
+    const created = await response.json() as { account: string; password: string };
+    expect(created.account).toBe("kid001");
+    expect(created.password.length).toBeGreaterThan(24);
+    expect(response.headers.get("set-cookie")).toContain("__Host-ask-jordan-session=");
+    const auth = new AuthenticatingConcept(testDb.db);
+    expect(await auth.authenticate({ username: created.account, password: created.password }))
+      .toEqual({ account: "kid001" });
+    const record = await testDb.db.collection<{ _id: string; email: string; passwordVerifier: string }>("authenticating.accounts").findOne({ _id: "kid001" });
+    expect(record?.email).toBe("parent@example.com");
+    expect(record?.passwordVerifier).not.toBe(created.password);
   } finally {
     if (previous === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previous;
   }
 });
 
-test("a duplicate username is rejected but a shared email is allowed", async () => {
-  const first = await post({ username: "firstuser", email: "same@example.com", password: "secure-password-123" });
-  expect(first.status).toBe(200);
-  const second = await post({ username: "seconduser", email: "same@example.com", password: "secure-password-123" });
-  expect(second.status).toBe(200);
-  const duplicate = await post({ username: "firstuser", email: "third@example.com", password: "secure-password-123" });
+test("different student usernames may use the same guardian email", async () => {
+  expect((await post({ username: "firstkid", guardianEmail: "parent@example.com" })).status).toBe(200);
+  expect((await post({ username: "secondkid", guardianEmail: "parent@example.com" })).status).toBe(200);
+  const duplicate = await post({ username: "firstkid", guardianEmail: "other@example.com" });
   expect(duplicate.status).toBe(409);
   expect(await duplicate.json()).toEqual({ error: "USERNAME_TAKEN" });
 });
 
-test("rejects cross-origin and invalid registration data", async () => {
-  expect((await post({ username: "correctname", email: "valid@example.com", password: "secure-password-123" }, "https://attacker.example")).status).toBe(403);
-  expect((await post({ username: "a", email: "valid@example.com", password: "secure-password-123" })).status).toBe(400);
-  expect((await post({ username: "correctname", email: "bad-email", password: "secure-password-123" })).status).toBe(400);
-  expect((await post({ username: "correctname", email: "valid@example.com", password: "short" })).status).toBe(400);
+test("rejects missing data, invalid names, invalid emails, and foreign origins", async () => {
+  expect((await post({ username: "student11", guardianEmail: "parent@example.com" }, "https://attacker.example")).status).toBe(403);
+  expect((await post({ username: "student11", email: "parent@example.com" })).status).toBe(400);
+  expect((await post({ username: "x", guardianEmail: "parent@example.com" })).status).toBe(400);
+  expect((await post({ username: "student11", guardianEmail: "invalid" })).status).toBe(400);
 });

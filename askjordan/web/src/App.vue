@@ -41,6 +41,9 @@ const password = ref("");
 const confirmPassword = ref("");
 const resetToken = ref("");
 const authMode = ref<AuthMode>("sign-in");
+type RegisterStep = "email" | "username" | "credentials";
+const registerStep = ref<RegisterStep>("email");
+const generatedStudentPassword = ref("");
 const showDeleteAccount = ref(false);
 const deletePassword = ref("");
 const deleteConfirmation = ref("");
@@ -398,6 +401,7 @@ function passwordProblems(confirm: boolean): string[] {
 function switchAuthMode(mode: AuthMode) {
   if (loading.value || authMode.value === mode) return;
   authMode.value = mode;
+  if (mode === "register") registerStep.value = "email";
   password.value = "";
   confirmPassword.value = "";
   error.value = "";
@@ -467,21 +471,36 @@ function usernameProblems(): string[] {
   return [];
 }
 
-async function authenticate(mode: "sign-in" | "register") {
+async function authenticate(mode: "sign-in") {
   await run(async () => {
     const problems = [...usernameProblems()];
-    if (mode === "register") {
-      const address = emailProblem(email.value);
-      if (address) problems.push(address);
-      problems.push(...passwordProblems(true));
-    }
+    if (!password.value) problems.push("Enter your password.");
     if (problems.length) throw new ApiError("INVALID_REQUEST", 400, problems.join(" "));
-
-    const result = mode === "register"
-      ? await api.register(username.value.trim(), email.value.trim(), password.value)
-      : await api.signIn(username.value.trim(), password.value);
+    const result = await api.signIn(username.value.trim(), password.value);
     await enterAccount(result.account);
   });
+}
+
+async function createStudentAccount() {
+  await run(async () => {
+    const problems = [...usernameProblems()];
+    const emailIssue = emailProblem(email.value);
+    if (emailIssue) problems.push(emailIssue);
+    if (problems.length) throw new ApiError("INVALID_REQUEST", 400, problems.join(" "));
+    const created = await api.register(username.value.trim(), email.value.trim());
+    generatedStudentPassword.value = created.password;
+    registerStep.value = "credentials";
+    message.value = "Account created! Save the student's password before continuing.";
+  });
+}
+
+async function copyStudentLogin() {
+  try {
+    await navigator.clipboard.writeText(`${username.value} / ${generatedStudentPassword.value}`);
+    message.value = "Login details copied.";
+  } catch {
+    message.value = "Please write down the username and password.";
+  }
 }
 
 async function sendRecovery() {
@@ -1076,23 +1095,37 @@ onMounted(() => {
             <button class="button button-primary" type="submit" :disabled="loading">Sign in</button>
             <button class="auth-link" type="button" @click="switchAuthMode('recover')">Forgot password?</button>
           </form>
-          <form v-else-if="authMode === 'register'" class="auth-form" @submit.prevent="authenticate('register')">
-            <h2>Create your account</h2>
-            <p>Register to explore activities and stories.</p>
-            <label for="register-username">Username</label>
-            <input id="register-username" v-model="username" autocomplete="username" minlength="3" maxlength="32" required />
-            <label for="register-email">Your email</label>
-            <input id="register-email" v-model="email" type="email" autocomplete="email" required />
-            <label for="register-password">Password</label>
-            <input id="register-password" v-model="password" type="password" autocomplete="new-password" minlength="8" required />
-            <label for="register-confirm">Confirm password</label>
-            <input id="register-confirm" v-model="confirmPassword" type="password" autocomplete="new-password" minlength="8" required />
-            <button class="button button-primary" type="submit" :disabled="loading">Create account</button>
-          </form>
+          <div v-else-if="authMode === 'register'" class="auth-form">
+            <template v-if="registerStep === 'email'">
+              <h2>Create a student account</h2>
+              <p>Parent or guardian: enter your email address. No email confirmation is required for this course prototype.</p>
+              <label for="parent-email">Parent or guardian email</label>
+              <input id="parent-email" v-model="email" type="email" autocomplete="email" required />
+              <button class="button button-primary" type="button" :disabled="loading" @click="() => { const problem = emailProblem(email); if (problem) { error = problem; } else { error = ''; registerStep = 'username'; } }">Next</button>
+            </template>
+            <template v-else-if="registerStep === 'username'">
+              <h2>Choose a student username</h2>
+              <p>We'll generate a secure password for the student.</p>
+              <form @submit.prevent="createStudentAccount">
+                <label for="student-username">Student username</label>
+                <input id="student-username" v-model="username" autocomplete="username" minlength="3" maxlength="32" required />
+                <button class="button button-primary" type="submit" :disabled="loading">Create student account</button>
+              </form>
+              <button class="auth-link" type="button" @click="registerStep = 'email'">Back</button>
+            </template>
+            <template v-else>
+              <h2>Student login created!</h2>
+              <p>Save this password now. It will not be displayed again.</p>
+              <label>Username</label><p><strong>{{ username }}</strong></p>
+              <label>Generated password</label><p><strong>{{ generatedStudentPassword }}</strong></p>
+              <button class="button button-light" type="button" @click="copyStudentLogin">Copy login details</button>
+              <button class="button button-primary" type="button" @click="enterAccount(username)">I've saved it — continue</button>
+            </template>
+          </div>
           <form v-else-if="authMode === 'recover'" class="auth-form" @submit.prevent="sendRecovery">
             <h2>Reset student password</h2>
             <label for="recover-user">Student username</label><input id="recover-user" v-model="username" autocomplete="username" required />
-            <label for="recover-email">Account email</label><input id="recover-email" v-model="email" type="email" autocomplete="email" required />
+            <label for="recover-email">Parent or guardian email</label><input id="recover-email" v-model="email" type="email" autocomplete="email" required />
             <button class="button button-primary" type="submit" :disabled="loading">Send reset link</button>
             <button class="auth-link" type="button" @click="switchAuthMode('sign-in')">Back to sign in</button>
           </form>
