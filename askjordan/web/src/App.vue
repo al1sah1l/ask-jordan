@@ -496,8 +496,8 @@ async function createStudentAccount() {
 
 async function copyStudentLogin() {
   try {
-    await navigator.clipboard.writeText(`${username.value} / ${generatedStudentPassword.value}`);
-    message.value = "Login details copied.";
+    await navigator.clipboard.writeText(`Student username: ${username.value}\nPassword: ${generatedStudentPassword.value}`);
+    message.value = "Username and password copied. Save them in a private, secure place.";
   } catch {
     message.value = "Please write down the username and password.";
   }
@@ -1118,7 +1118,7 @@ onMounted(() => {
               <p>Save this password now. It will not be displayed again.</p>
               <label>Username</label><p><strong>{{ username }}</strong></p>
               <label>Generated password</label><p><strong>{{ generatedStudentPassword }}</strong></p>
-              <button class="button button-light" type="button" @click="copyStudentLogin">Copy login details</button>
+              <button class="button button-light" type="button" @click="copyStudentLogin">Copy username and password</button>
               <button class="button button-primary" type="button" @click="enterAccount(username)">I've saved it — continue</button>
             </template>
           </div>
