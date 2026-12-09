@@ -23,7 +23,7 @@ test("legacy registration cannot create an account over the HTTP boundary", asyn
     }));
     expect(response.status).toBe(404);
     expect(response.headers.get("set-cookie")).toBeNull();
-    expect(await database.db.collection("authenticating.accounts")
+    expect(await database.db.collection<{ _id: string }>("authenticating.accounts")
       .countDocuments({ _id: "unapproved-child" })).toBe(0);
   } finally {
     await database.close();

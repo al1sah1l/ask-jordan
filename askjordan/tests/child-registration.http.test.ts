@@ -72,3 +72,55 @@ test("production mode refuses development approval", async () => {
     else process.env.NODE_ENV = original;
   }
 });
+
+test("deployed demo only accepts the configured guardian email", async () => {
+  const original = {
+    node: process.env.NODE_ENV,
+    enabled: process.env.DEMO_REGISTRATION_ENABLED,
+    email: process.env.DEMO_GUARDIAN_EMAIL,
+  };
+
+  process.env.NODE_ENV = "production";
+  process.env.DEMO_REGISTRATION_ENABLED = "true";
+  process.env.DEMO_GUARDIAN_EMAIL = "allowed@example.com";
+
+  try {
+    const blocked = await post("start", {
+      username: "blockedchild",
+      guardianEmail: "other@example.com",
+    });
+    expect(blocked.status).toBe(503);
+
+    const allowed = await post("start", {
+      username: "allowedchild",
+      guardianEmail: "allowed@example.com",
+    });
+    console.log("STAGING START:", allowed.status, await allowed.clone().text());
+    expect(allowed.status).toBe(200);
+
+    const pending = await allowed.json() as {
+      request: string;
+      continuationSecret: string;
+    };
+
+    const token = new URL(lastEmailLink)
+      .searchParams.get("guardianApproval");
+
+    expect(token).toBeTruthy();
+
+    const approved = await post("approve-demo", { token });
+    expect(approved.status).toBe(200);
+
+    const finished = await post("finish", pending);
+    expect(finished.status).toBe(200);
+  } finally {
+    for (const [key, value] of Object.entries({
+      NODE_ENV: original.node,
+      DEMO_REGISTRATION_ENABLED: original.enabled,
+      DEMO_GUARDIAN_EMAIL: original.email,
+    })) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
